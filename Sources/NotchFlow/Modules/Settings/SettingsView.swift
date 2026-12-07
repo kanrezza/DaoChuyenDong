@@ -56,6 +56,9 @@ struct SettingsView: View {
                     .help(LaunchAtLogin.isInstalled
                           ? "Tự mở NotchFlow khi đăng nhập"
                           : "Cài bằng scripts/dev.sh run (vào /Applications) để bật")
+                SettingToggleRow(icon: "display", tint: Color(red: 0.25, green: 0.55, blue: 1),
+                                 title: "Ưu tiên màn ngoài", isOn: $settings.preferExternalScreen)
+                    .help("Cắm màn ngoài là notch tự chuyển sang đó, rút ra thì về lại MacBook")
                 pomodoroRow
                 Spacer(minLength: 0)
                 HStack(spacing: 6) {

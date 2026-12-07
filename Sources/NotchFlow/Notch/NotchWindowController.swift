@@ -20,6 +20,8 @@ final class NotchWindowController: NSObject {
     private var monitors: [Any] = []
     private var mouseInside = false
     private var subscriptions = Set<AnyCancellable>()
+    /// Màn island đang nằm (để biết khi nào thật sự chuyển màn).
+    private var currentDisplayID: CGDirectDisplayID?
 
     init(screen: NSScreen) {
         let model = NotchViewModel(geometry: NotchGeometry(screen: screen))
@@ -32,6 +34,7 @@ final class NotchWindowController: NSObject {
                                                                  music: model.music,
                                                                  privacy: model.privacy,
                                                                  recording: model.recording))
+        self.currentDisplayID = screen.displayID
         super.init()
 
         // Không để SwiftUI tự đổi kích thước cửa sổ.
@@ -155,6 +158,14 @@ final class NotchWindowController: NSObject {
                 self.model.recording.stop()
             }
         }.store(in: &subscriptions)
+
+        // Đổi "Ưu tiên màn ngoài" trong Cài đặt: chuyển island sang màn tương ứng ngay.
+        // Publisher báo trước khi giá trị được gán, nên đợi một nhịp rồi mới đọc lại Cài đặt.
+        settings.$preferExternalScreen.dropFirst().removeDuplicates().sink { [weak self] _ in
+            Task { @MainActor in
+                self?.screensChanged()
+            }
+        }.store(in: &subscriptions)
     }
 
     // MARK: - Phím âm lượng / độ sáng
@@ -252,14 +263,23 @@ final class NotchWindowController: NSObject {
 
     // MARK: - Sự kiện hệ thống
 
+    /// Cắm/rút màn, đổi độ phân giải, đổi tuỳ chọn màn: đặt lại island lên đúng màn, đúng chỗ.
     @objc private func screensChanged() {
         guard let screen = NotchGeometry.targetScreen() else { return }
+        let moved = screen.displayID != currentDisplayID
+        currentDisplayID = screen.displayID
         model.forceClose()
         model.geometry = NotchGeometry(screen: screen)
         model.display.refresh()
         panel.setFrame(Self.frame(for: model), display: true)
         mouseInside = false
         updateMouse()
+        if moved {
+            NSLog("NotchFlow: island chuyển sang màn %@ (%@)",
+                  screen.localizedName, screen.isBuiltIn ? "tích hợp" : "ngoài")
+            // Màn mới có thể đang có app toàn màn hình (hoặc hết): đo lại để ẩn/hiện cho đúng.
+            fullscreen.recheck()
+        }
     }
 
     private func setHiddenForFullscreen(_ isFullscreen: Bool) {

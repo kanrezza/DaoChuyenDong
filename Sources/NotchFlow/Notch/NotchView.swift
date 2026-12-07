@@ -20,8 +20,8 @@ struct NotchView: View {
         let shape = NotchShape(topRadius: shoulder, bottomRadius: model.bottomRadius(for: state))
         let hasWings = model.hasCompactActivity
         let hasTrack = music.track != nil
-        // Màn ngoài không có notch thật: lúc thu gọn mà không có hoạt động thì không vẽ gì cả.
-        let visible = state != .closed || model.geometry.hasNotch || hasWings
+        // Luôn vẽ: màn có notch thật thì island phủ lên notch; màn ngoài thì đây là "notch ảo" để rê chuột vào,
+        // giống Dynamic Island luôn có mặt trên iPhone.
 
         ZStack(alignment: .top) {
             Color.black
@@ -34,7 +34,6 @@ struct NotchView: View {
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: hasWings)
         // Nhạc bắt đầu/kết thúc lúc notch đang mở: co giãn mềm thay vì nhảy kích thước.
         .animation(.spring(response: 0.36, dampingFraction: 0.86), value: hasTrack)
-        .opacity(visible ? 1 : 0)
         .contentShape(shape)
         .onTapGesture { model.tapped() }
         // Kéo file vào notch: mở tab Kệ file để thả.

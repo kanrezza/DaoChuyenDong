@@ -149,7 +149,9 @@ final class NotchViewModel: ObservableObject {
             }
             return CGSize(width: max(n.width + 250, 440), height: n.height + 52)
         case .open:
-            var height = n.height + Self.openBaseHeight
+            // Notch ảo trên màn ngoài thấp hơn notch MacBook: tính như notch 32 điểm để các ô bên trong
+            // không bị ép thấp đi trên màn ngoài.
+            var height = max(n.height, Self.minOpenNotch) + Self.openBaseHeight
             if tab == .settings {
                 // Trang Cài đặt có nhiều dòng bật/tắt hơn: cao hơn một chút.
                 height += Self.settingsExtra
@@ -167,10 +169,12 @@ final class NotchViewModel: ObservableObject {
 
     /// Chiều cao mở rộng của tab Kệ file / Điều khiển (chưa tính notch).
     static let openBaseHeight: CGFloat = 196
+    /// Phần mở rộng tính notch tối thiểu chừng này (notch MacBook Air M2 ~32 điểm).
+    static let minOpenNotch: CGFloat = 32
     /// Tab Chính thấp hơn chừng này: hàng ô còn khoảng 120 điểm thay vì 160.
     static let mainTileTrim: CGFloat = 40
-    /// Trang Cài đặt cao hơn chừng này (công tắc xếp hai cột nên không cần cao thêm).
-    static let settingsExtra: CGFloat = 0
+    /// Trang Cài đặt cao hơn chừng này (cột Chung thêm dòng Ưu tiên màn ngoài).
+    static let settingsExtra: CGFloat = 8
 
     /// Phần nhô xuống khi rê chuột lúc đang có nhạc.
     static let musicPeekExtra: CGFloat = 54
@@ -206,7 +210,7 @@ final class NotchViewModel: ObservableObject {
         let tallest = max(Self.openBaseHeight + Self.settingsExtra,
                           Self.openBaseHeight - Self.mainTileTrim + Self.musicSectionHeight)
         return CGSize(width: width + topRadius(for: .open) * 2 + 60,
-                      height: n.height + tallest + 30)
+                      height: max(n.height, Self.minOpenNotch) + tallest + 30)
     }
 
     /// Vùng nhận chuột của island ở trạng thái đang có, theo toạ độ màn hình.

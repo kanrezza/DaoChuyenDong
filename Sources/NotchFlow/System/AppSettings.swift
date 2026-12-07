@@ -22,6 +22,8 @@ final class AppSettings: ObservableObject {
     @Published var privacyEnabled: Bool { didSet { save(privacyEnabled, Key.privacy) } }
     /// Ảnh vừa chụp màn hình + đang quay màn hình.
     @Published var captureEnabled: Bool { didSet { save(captureEnabled, Key.capture) } }
+    /// Có màn ngoài thì đặt Dynamic Island ở màn ngoài (cắm cáp tự chuyển sang, rút cáp về MacBook).
+    @Published var preferExternalScreen: Bool { didSet { save(preferExternalScreen, Key.externalScreen) } }
     /// Pomodoro: phút tập trung / nghỉ ngắn.
     @Published var focusMinutes: Int { didSet { save(focusMinutes, Key.focus) } }
     @Published var breakMinutes: Int { didSet { save(breakMinutes, Key.breakTime) } }
@@ -38,6 +40,7 @@ final class AppSettings: ObservableObject {
         static let downloads = "settings.downloads"
         static let privacy = "settings.privacy"
         static let capture = "settings.capture"
+        static let externalScreen = "settings.preferExternalScreen"
         static let focus = "settings.focusMinutes"
         static let breakTime = "settings.breakMinutes"
     }
@@ -52,6 +55,7 @@ final class AppSettings: ObservableObject {
         downloadsEnabled = defaults.object(forKey: Key.downloads) as? Bool ?? true
         privacyEnabled = defaults.object(forKey: Key.privacy) as? Bool ?? true
         captureEnabled = defaults.object(forKey: Key.capture) as? Bool ?? true
+        preferExternalScreen = defaults.object(forKey: Key.externalScreen) as? Bool ?? true
         focusMinutes = defaults.object(forKey: Key.focus) as? Int ?? 25
         breakMinutes = defaults.object(forKey: Key.breakTime) as? Int ?? 5
     }
