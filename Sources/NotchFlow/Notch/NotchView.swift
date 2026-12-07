@@ -20,7 +20,8 @@ struct NotchView: View {
             NotchContent(state: state,
                          notchSize: model.geometry.notchSize,
                          peekSize: model.bodySize(for: .peek),
-                         openSize: model.bodySize(for: .open))
+                         openSize: model.bodySize(for: .open),
+                         health: model.health)
         }
         .frame(width: size.width + shoulder * 2, height: size.height, alignment: .top)
         .clipShape(shape)
@@ -44,6 +45,7 @@ struct NotchContent: View {
     let notchSize: CGSize
     let peekSize: CGSize
     let openSize: CGSize
+    let health: MacHealthMonitor
 
     /// Hiện ra: mờ dần vào và hơi phóng từ trên xuống, trễ một chút sau khi khung bắt đầu nở.
     /// Biến mất: tắt rất nhanh để khung thu lại gọn.
@@ -61,13 +63,13 @@ struct NotchContent: View {
             Color.clear
                 .frame(width: 1, height: 1)
         case .peek:
-            PeekView()
-                .padding(.top, notchSize.height + 2)
-                .padding(.horizontal, 22)
+            HealthPeekRow(health: health)
+                .padding(.top, notchSize.height + 4)
+                .padding(.horizontal, 20)
                 .frame(width: peekSize.width, height: peekSize.height, alignment: .top)
                 .transition(appear)
         case .open:
-            OpenView(notchWidth: notchSize.width)
+            OpenView(notchWidth: notchSize.width, health: health)
                 .padding(.top, 8)
                 .padding(.horizontal, 22)
                 .padding(.bottom, 18)
@@ -77,33 +79,11 @@ struct NotchContent: View {
     }
 }
 
-// MARK: - Xem nhanh
-
-struct PeekView: View {
-    var body: some View {
-        // Chỉ cập nhật mỗi phút, và chỉ khi đang hiện.
-        TimelineView(.everyMinute) { context in
-            HStack(spacing: 10) {
-                Image(systemName: "clock.fill")
-                    .foregroundStyle(Color.orange)
-                Text(context.date, format: .dateTime.hour().minute())
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                Spacer(minLength: 12)
-                Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
-            .foregroundStyle(.white)
-            .frame(height: 40)
-        }
-    }
-}
-
 // MARK: - Mở rộng
 
 struct OpenView: View {
     let notchWidth: CGFloat
+    let health: MacHealthMonitor
 
     var body: some View {
         VStack(spacing: 14) {
@@ -120,13 +100,13 @@ struct OpenView: View {
             .frame(height: 28)
 
             HStack(spacing: 12) {
-                ClockTile()
+                MachineTile(health: health)
+                    .frame(width: 210)
+                BatteryTile(health: health)
                 SoonTile(icon: "music.note", tint: Color(red: 1, green: 0.42, blue: 0.37),
                          title: "Nhạc", note: "Sắp có")
-                SoonTile(icon: "gauge.with.dots.needle.33percent", tint: .blue,
-                         title: "Sức khỏe máy", note: "Tuần 2")
                 SoonTile(icon: "timer", tint: .orange,
-                         title: "Pomodoro", note: "Tuần 2")
+                         title: "Pomodoro", note: "Sắp có")
             }
         }
         .foregroundStyle(.white)
@@ -149,25 +129,6 @@ struct TabPills: View {
         }
         .padding(3)
         .background(Capsule().fill(Color(white: 0.11)))
-    }
-}
-
-struct ClockTile: View {
-    var body: some View {
-        TimelineView(.everyMinute) { context in
-            VStack(alignment: .leading, spacing: 4) {
-                Text(context.date, format: .dateTime.hour().minute())
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(white: 0.11)))
-        }
     }
 }
 

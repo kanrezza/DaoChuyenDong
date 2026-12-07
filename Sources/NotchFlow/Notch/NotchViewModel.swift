@@ -22,6 +22,9 @@ final class NotchViewModel: ObservableObject {
     @Published private(set) var state: NotchState = .closed
     @Published var geometry: NotchGeometry
 
+    /// Sức khỏe máy: chỉ đo khi island đang mở.
+    let health = MacHealthMonitor()
+
     /// Gọi SAU khi trạng thái đổi (controller cập nhật vùng nhận chuột).
     var onStateChanged: ((NotchState) -> Void)?
 
@@ -46,9 +49,9 @@ final class NotchViewModel: ObservableObject {
         case .closed:
             return n
         case .peek:
-            return CGSize(width: max(n.width + 200, 400), height: n.height + 52)
+            return CGSize(width: max(n.width + 250, 440), height: n.height + 52)
         case .open:
-            return CGSize(width: max(n.width + 430, 640), height: n.height + 196)
+            return CGSize(width: max(n.width + 510, 700), height: n.height + 196)
         }
     }
 
@@ -140,6 +143,11 @@ final class NotchViewModel: ObservableObject {
             }
         } else {
             state = newState
+        }
+        if newState == .closed {
+            health.stop()
+        } else {
+            health.start()
         }
         onStateChanged?(newState)
     }
