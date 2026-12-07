@@ -19,6 +19,17 @@ bash scripts/dev.sh audit     # kiểm tra lịch sử có dấu vết AI không
 
 Chuột phải vào notch để thu gọn hoặc thoát.
 
+Lần đầu dùng chuyển cửa sổ, chạy một lần `bash scripts/make-cert.sh` rồi build lại, để macOS nhớ quyền qua các lần build.
+
+## Chuyển cửa sổ (⌥Tab)
+
+Giữ ⌥ rồi bấm Tab: lưới cửa sổ ở Space hiện tại, có ảnh xem trước. Nhả ⌥ để chuyển.
+Trong bảng (vẫn giữ ⌥): Tab / ⇧Tab / mũi tên đổi ô, W đóng cửa sổ, M thu nhỏ, Q thoát app, Esc huỷ, Return chọn.
+
+Cần quyền **Trợ năng** (đưa đúng cửa sổ lên trước) và **Ghi màn hình** (ảnh xem trước).
+Không có quyền Ghi màn hình thì bảng vẫn chạy, chỉ hiện icon thay cho ảnh.
+Nhớ tắt AltTab khi dùng, vì hai app cùng giành ⌥Tab.
+
 ## Hiện có
 
 - Cửa sổ đè đúng lên notch, đo kích thước notch lúc chạy.

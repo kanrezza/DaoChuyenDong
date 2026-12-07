@@ -11,6 +11,8 @@ Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 - `bash scripts/dev.sh install`: chép app vào `/Applications` (ổ trong) rồi mở.
 - `bash scripts/dev.sh stop`: tắt app. Hoặc chuột phải vào notch → Thoát NotchFlow.
 - Mã nguồn và thư mục build (`.build/`, `build/`) nằm trên ổ BIWIN. Chỉ file `.app` cuối cùng được chép vào ổ trong.
+- Ký app: chạy một lần `bash scripts/make-cert.sh` để có chứng chỉ "NotchFlow Dev". Chữ ký ổn định nên macOS
+  giữ quyền Trợ năng / Ghi màn hình qua các lần build (ký ad-hoc thì phải cấp lại mỗi lần).
 
 ## Cấu trúc
 
@@ -18,8 +20,11 @@ Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 Sources/NotchFlow/
   App/       điểm vào, AppDelegate
   Notch/     cửa sổ notch: đo notch, hình, trạng thái, giao diện
-  System/    theo dõi hệ thống (toàn màn hình, …)
-  Modules/   (sẽ thêm) mỗi tính năng một thư mục: MacHealth, Pomodoro, KeepAwake, Shelf, Music, HUD, Display, Switcher
+  System/    theo dõi hệ thống: toàn màn hình, phím tắt (Carbon), quyền hệ thống
+  Modules/   mỗi tính năng một thư mục
+    MacHealth/  CPU, RAM, pin, SSD (chỉ đo khi island mở)
+    Switcher/   chuyển cửa sổ ⌥Tab: liệt kê qua Accessibility, ảnh qua ScreenCaptureKit
+    (sắp có)    Pomodoro, KeepAwake, Shelf, Music, HUD, Display
 Support/     Info.plist
 scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; no-ai.sh: giữ commit chỉ mang tên bạn
 ```
@@ -68,12 +73,14 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 - [ ] Cắm/rút màn ngoài: notch vẫn đúng chỗ trên màn tích hợp.
 - [ ] Chuột phải vào notch: có menu Thu gọn và Thoát.
 - [ ] Activity Monitor: RAM trong ngân sách, CPU ~0% khi thu gọn.
+- [ ] ⌥Tab: hiện lưới cửa sổ, Tab/⇧Tab/mũi tên đổi ô, nhả ⌥ là chuyển đúng cửa sổ; bấm nhanh ⌥Tab là về cửa sổ trước.
+- [ ] Trong bảng: W đóng cửa sổ, M thu nhỏ, Q thoát app, Esc huỷ; app đang dùng không bị mất focus khi huỷ.
 
 ## Lộ trình
 
 - v1: khung notch (tuần 1), Mac Health, Pomodoro, giữ máy thức, kệ file, cảnh báo từ Spotless.
 - v1.5: HUD âm lượng/độ sáng, tab Màn hình (độ sáng màn ngoài qua DDC, độ phân giải).
-- v2: chuyển cửa sổ có ảnh xem trước (cần quyền Accessibility và Ghi màn hình).
+- Đang làm: chuyển cửa sổ có ảnh xem trước (cần quyền Trợ năng và Ghi màn hình). Chưa có: cửa sổ ở Space khác.
 - Nhạc: đọc thông tin "Đang phát" của macOS; từ macOS 15.4 cần cách vòng, phải thử sớm.
 
 ## Liên kết với Spotless Mac

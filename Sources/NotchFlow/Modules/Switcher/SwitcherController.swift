@@ -1,0 +1,265 @@
+import AppKit
+import Carbon.HIToolbox
+import SwiftUI
+
+final class SwitcherHostingView: NSHostingView<SwitcherView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+}
+
+/// Bảng chuyển cửa sổ: giữ ⌥ rồi bấm Tab.
+/// - Không cướp focus của app đang dùng: các phím trong lúc mở bảng là phím tắt tạm thời,
+///   đăng ký khi mở và huỷ ngay khi đóng.
+/// - Phát hiện nhả ⌥ bằng cách đọc trạng thái phím bổ trợ, chỉ trong lúc bảng đang mở.
+@MainActor
+final class SwitcherController: NSObject {
+    private let hotKeys = HotKeyCenter()
+    private let model = SwitcherModel()
+    private let thumbnailer = WindowThumbnailer()
+    private var panel: NSPanel?
+    private var sessionKeys: [UInt32] = []
+    private var modifierWatch: Task<Void, Never>?
+    private var captureTask: Task<Void, Never>?
+    private var isOpen = false
+
+    private static let askedScreenRecordingKey = "askedScreenRecording"
+
+    func start() {
+        model.onPick = { [weak self] index in
+            self?.commit(index: index)
+        }
+        hotKeys.register(keyCode: kVK_Tab, modifiers: optionKey) { [weak self] in
+            self?.tabPressed(forward: true)
+        }
+        hotKeys.register(keyCode: kVK_Tab, modifiers: optionKey | shiftKey) { [weak self] in
+            self?.tabPressed(forward: false)
+        }
+    }
+
+    // MARK: - Mở / chuyển / đóng
+
+    private func tabPressed(forward: Bool) {
+        if isOpen {
+            move(by: forward ? 1 : -1)
+        } else {
+            open(forward: forward)
+        }
+    }
+
+    private func open(forward: Bool) {
+        guard Permissions.accessibility else {
+            // Lần đầu: macOS hiện hộp thoại dẫn tới Cài đặt → Quyền riêng tư → Trợ năng.
+            Permissions.requestAccessibility()
+            return
+        }
+        let items = WindowCatalog.currentWindows()
+        guard !items.isEmpty else { return }
+
+        if !Permissions.screenRecording && !UserDefaults.standard.bool(forKey: Self.askedScreenRecordingKey) {
+            UserDefaults.standard.set(true, forKey: Self.askedScreenRecordingKey)
+            Permissions.requestScreenRecording()
+        }
+
+        model.items = items
+        model.selected = items.count > 1 ? (forward ? 1 : items.count - 1) : 0
+        model.hasScreenRecording = Permissions.screenRecording
+        model.thumbnails = thumbnailer.cachedImages(for: items.map(\.id))
+
+        // Bấm ⌥Tab thật nhanh rồi nhả: chuyển ngay sang cửa sổ trước, không cần hiện bảng.
+        guard optionIsDown() else {
+            commit(index: model.selected)
+            return
+        }
+
+        isOpen = true
+        showPanel()
+        registerSessionKeys()
+        watchOptionRelease()
+        captureThumbnails()
+    }
+
+    private func commit(index: Int) {
+        let item = model.items.indices.contains(index) ? model.items[index] : nil
+        close()
+        if let item {
+            WindowCatalog.focus(item)
+        }
+    }
+
+    private func cancel() {
+        close()
+    }
+
+    private func close() {
+        isOpen = false
+        modifierWatch?.cancel()
+        modifierWatch = nil
+        captureTask?.cancel()
+        captureTask = nil
+        for id in sessionKeys {
+            hotKeys.unregister(id)
+        }
+        sessionKeys = []
+        panel?.orderOut(nil)
+        // Giải phóng danh sách và ảnh đang hiện (bộ nhớ đệm nhỏ vẫn giữ trong thumbnailer).
+        model.items = []
+        model.thumbnails = [:]
+    }
+
+    // MARK: - Phím trong lúc mở bảng (người dùng vẫn đang giữ ⌥)
+
+    private func registerSessionKeys() {
+        let option = optionKey
+        let columns = SwitcherLayout.columns(for: model.items.count)
+        let bindings: [(Int, () -> Void)] = [
+            (kVK_LeftArrow, { [weak self] in self?.move(by: -1) }),
+            (kVK_RightArrow, { [weak self] in self?.move(by: 1) }),
+            (kVK_UpArrow, { [weak self] in self?.move(by: -columns, wrap: false) }),
+            (kVK_DownArrow, { [weak self] in self?.move(by: columns, wrap: false) }),
+            (kVK_ANSI_W, { [weak self] in self?.closeSelectedWindow() }),
+            (kVK_ANSI_M, { [weak self] in self?.minimizeSelectedWindow() }),
+            (kVK_ANSI_Q, { [weak self] in self?.quitSelectedApp() }),
+            (kVK_Escape, { [weak self] in self?.cancel() }),
+            (kVK_Return, { [weak self] in
+                guard let self else { return }
+                self.commit(index: self.model.selected)
+            }),
+        ]
+        for (key, action) in bindings {
+            if let id = hotKeys.register(keyCode: key, modifiers: option, handler: action) {
+                sessionKeys.append(id)
+            }
+        }
+    }
+
+    private func move(by delta: Int, wrap: Bool = true) {
+        let count = model.items.count
+        guard count > 0 else { return }
+        var next = model.selected + delta
+        if wrap {
+            next = ((next % count) + count) % count
+        } else {
+            next = min(max(next, 0), count - 1)
+        }
+        model.selected = next
+    }
+
+    private func closeSelectedWindow() {
+        guard model.items.indices.contains(model.selected) else { return }
+        let item = model.items[model.selected]
+        WindowCatalog.close(item)
+        removeItems { $0.id == item.id }
+    }
+
+    private func minimizeSelectedWindow() {
+        guard model.items.indices.contains(model.selected) else { return }
+        WindowCatalog.minimize(model.items[model.selected])
+        model.items[model.selected].isMinimized = true
+    }
+
+    private func quitSelectedApp() {
+        guard model.items.indices.contains(model.selected) else { return }
+        let pid = model.items[model.selected].pid
+        WindowCatalog.quitApp(of: model.items[model.selected])
+        removeItems { $0.pid == pid }
+    }
+
+    private func removeItems(where shouldRemove: (WindowItem) -> Bool) {
+        model.items.removeAll(where: shouldRemove)
+        if model.items.isEmpty {
+            cancel()
+            return
+        }
+        model.selected = min(model.selected, model.items.count - 1)
+        showPanel()
+    }
+
+    // MARK: - Nhả ⌥
+
+    private func optionIsDown() -> Bool {
+        CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate)
+    }
+
+    /// Chỉ chạy trong lúc bảng đang mở (thường vài giây), ~60 lần mỗi giây.
+    private func watchOptionRelease() {
+        modifierWatch?.cancel()
+        modifierWatch = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 16_000_000)
+                guard let self, self.isOpen else { return }
+                if !self.optionIsDown() {
+                    self.commit(index: self.model.selected)
+                    return
+                }
+            }
+        }
+    }
+
+    // MARK: - Ảnh xem trước
+
+    private func captureThumbnails() {
+        guard model.hasScreenRecording else { return }
+        // Chụp cửa sổ đang chọn trước, rồi lần lượt các cửa sổ khác.
+        var ordered = model.items.filter { !$0.isMinimized }.map(\.id)
+        if model.items.indices.contains(model.selected) {
+            let first = model.items[model.selected].id
+            if let index = ordered.firstIndex(of: first) {
+                ordered.remove(at: index)
+                ordered.insert(first, at: 0)
+            }
+        }
+        // Cửa sổ đã thu nhỏ xuống Dock: chỉ chụp cái chưa có ảnh (nội dung của chúng không đổi).
+        let minimized = model.items
+            .filter { $0.isMinimized && model.thumbnails[$0.id] == nil }
+            .map(\.id)
+        let size = CGSize(width: SwitcherLayout.cardWidth - 24, height: SwitcherLayout.thumbHeight - 8)
+        captureTask = Task { @MainActor [weak self] in
+            guard let thumbnailer = self?.thumbnailer else { return }
+            let show: (CGWindowID, CGImage) -> Void = { [weak self] id, image in
+                guard let self, self.isOpen else { return }
+                self.model.thumbnails[id] = image
+            }
+            await thumbnailer.capture(ids: ordered, fitting: size, onImage: show)
+            await thumbnailer.captureMinimized(ids: minimized, fitting: size, onImage: show)
+        }
+    }
+
+    // MARK: - Cửa sổ của bảng
+
+    private func showPanel() {
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main else {
+            return
+        }
+        let size = SwitcherLayout.panelSize(for: model.items.count)
+        let frame = NSRect(x: (screen.frame.midX - size.width / 2).rounded(),
+                           y: (screen.frame.midY - size.height / 2).rounded(),
+                           width: size.width,
+                           height: size.height)
+        let panel = self.panel ?? makePanel()
+        self.panel = panel
+        panel.setFrame(frame, display: true)
+        panel.orderFrontRegardless()
+    }
+
+    private func makePanel() -> NSPanel {
+        let panel = NotchPanel(contentRect: .zero,
+                               styleMask: [.borderless, .nonactivatingPanel],
+                               backing: .buffered,
+                               defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .popUpMenu
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.animationBehavior = .none
+        let hosting = SwitcherHostingView(rootView: SwitcherView(model: model))
+        hosting.sizingOptions = []
+        hosting.autoresizingMask = [.width, .height]
+        panel.contentView = hosting
+        return panel
+    }
+}
