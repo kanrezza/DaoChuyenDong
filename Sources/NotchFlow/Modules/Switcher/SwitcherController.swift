@@ -163,8 +163,8 @@ final class SwitcherController: NSObject {
     private func closeSelectedWindow() {
         guard model.items.indices.contains(model.selected) else { return }
         let item = model.items[model.selected]
-        // Cửa sổ chỉ tìm thấy qua Dock thì không đóng thẳng được: báo bằng tiếng "bíp".
-        guard !item.viaDock else {
+        // Cửa sổ chỉ tìm thấy qua Dock hoặc ở Space khác thì không đóng thẳng được: báo bằng tiếng "bíp".
+        guard WindowCatalog.canControl(item) else {
             NSSound.beep()
             return
         }
@@ -174,6 +174,10 @@ final class SwitcherController: NSObject {
 
     private func minimizeSelectedWindow() {
         guard model.items.indices.contains(model.selected) else { return }
+        guard WindowCatalog.canControl(model.items[model.selected]) else {
+            NSSound.beep()
+            return
+        }
         WindowCatalog.minimize(model.items[model.selected])
         model.items[model.selected].isMinimized = true
     }
