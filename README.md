@@ -4,7 +4,7 @@ Dynamic Island cho MacBook có notch. Nhẹ, chạy cục bộ, giao diện ti�
 
 ## Yêu cầu
 
-- macOS 13 trở lên, máy Apple Silicon.
+- macOS 14 trở lên, máy Apple Silicon.
 - Command Line Tools: `xcode-select --install` (không cần Xcode).
 
 ## Dùng

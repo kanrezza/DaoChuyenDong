@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "NotchFlow",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v14)],
     products: [
         .executable(name: "NotchFlow", targets: ["NotchFlow"]),
         // Trợ giúp "Đang phát": app KHÔNG liên kết thư viện này, mà /usr/bin/perl nạp nó lúc chạy
