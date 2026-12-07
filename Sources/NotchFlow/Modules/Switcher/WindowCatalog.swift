@@ -76,11 +76,26 @@ enum WindowCatalog {
 
     /// Đưa đúng cửa sổ này lên trước (mở lại nếu đang thu nhỏ) và chuyển sang app của nó.
     static func focus(_ item: WindowItem) {
+        let app = NSRunningApplication(processIdentifier: item.pid)
         if item.isMinimized {
+            // Cửa sổ đang ở Dock: chuyển sang app trước, bỏ thu nhỏ, rồi đợi hiệu ứng bung ra
+            // xong mới đưa lên trước. Nếu đưa lên ngay, macOS thường bỏ qua lệnh.
+            app?.unhide()
+            app?.activate(options: [])
             AXUIElementSetAttributeValue(item.element, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                raise(item)
+            }
+            return
         }
+        raise(item)
+    }
+
+    private static func raise(_ item: WindowItem) {
         AXUIElementPerformAction(item.element, kAXRaiseAction as CFString)
         AXUIElementSetAttributeValue(item.element, kAXMainAttribute as CFString, kCFBooleanTrue)
+        AXUIElementSetAttributeValue(item.element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         let axApp = AXUIElementCreateApplication(item.pid)
         AXUIElementSetAttributeValue(axApp, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         NSRunningApplication(processIdentifier: item.pid)?.activate(options: [])

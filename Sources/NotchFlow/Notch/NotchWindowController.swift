@@ -18,7 +18,9 @@ final class NotchWindowController: NSObject {
         let frame = Self.frame(for: model)
         self.model = model
         self.panel = NotchPanel.make(frame: frame)
-        self.hosting = FirstMouseHostingView(rootView: NotchView(model: model))
+        self.hosting = FirstMouseHostingView(rootView: NotchView(model: model,
+                                                                 pomodoro: model.pomodoro,
+                                                                 keepAwake: model.keepAwake))
         super.init()
 
         // Không để SwiftUI tự đổi kích thước cửa sổ.

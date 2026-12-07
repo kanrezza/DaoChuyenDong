@@ -24,7 +24,9 @@ Sources/NotchFlow/
   Modules/   mỗi tính năng một thư mục
     MacHealth/  CPU, RAM, pin, SSD (chỉ đo khi island mở)
     Switcher/   chuyển cửa sổ ⌥Tab: liệt kê qua Accessibility, ảnh qua ScreenCaptureKit
-    (sắp có)    Pomodoro, KeepAwake, Shelf, Music, HUD, Display
+    Pomodoro/   25/5/15 phút, cánh trái khi thu gọn, thông báo khi hết giờ
+    KeepAwake/  giữ máy thức (thay Amphetamine), cánh phải khi thu gọn, tự tắt khi pin < 20%
+    (sắp có)    Shelf, Music, HUD, Display, cảnh báo từ Spotless (dùng NotchBanner)
 Support/     Info.plist
 scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; no-ai.sh: giữ commit chỉ mang tên bạn
 ```
@@ -33,6 +35,8 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 
 1. **Nhẹ là trên hết.**
    - Khi notch thu gọn: không có timer, không đo định kỳ. CPU phải gần 0%.
+     Ngoại lệ là hoạt động người dùng tự bật: Pomodoro đếm ngược bằng `Text(timerInterval:)` của hệ thống
+     (không tự chạy timer từng giây); Giữ máy thức chỉ thức dậy lúc hết hạn hoặc 5 phút một lần để xem pin.
    - Chuột chỉ được theo dõi bằng sự kiện (chạy khi chuột di chuyển, không hỏi vòng), và việc xử lý chỉ là so một hình chữ nhật.
    - Hiệu ứng phải mượt: cửa sổ notch giữ kích thước cố định, chỉ khung đen đổi kích thước; nội dung bên trong
      dàn trang ở kích thước cuối cùng; không dùng bóng đổ hay blur trên phần đang chạy hiệu ứng.

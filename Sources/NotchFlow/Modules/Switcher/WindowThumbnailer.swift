@@ -56,7 +56,9 @@ final class WindowThumbnailer {
     func captureMinimized(ids: [CGWindowID],
                           fitting size: CGSize,
                           onImage: @escaping (CGWindowID, CGImage) -> Void) async {
-        guard Permissions.screenRecording, PrivateCapture.isAvailable else { return }
+        guard Permissions.screenRecording, !ids.isEmpty else { return }
+        _ = PrivateCapture.logStatusOnce
+        guard PrivateCapture.isAvailable else { return }
         for id in ids {
             if Task.isCancelled { return }
             let image = await Task.detached(priority: .userInitiated) {

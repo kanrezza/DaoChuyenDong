@@ -109,7 +109,8 @@ struct MacHealthSampler {
 
     // MARK: - Pin
 
-    private static func battery() -> BatteryReading? {
+    /// Dùng chung: Giữ máy thức cũng đọc pin để tự tắt khi pin yếu.
+    static func battery() -> BatteryReading? {
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let listRef = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() else { return nil }
         let sources = listRef as Array

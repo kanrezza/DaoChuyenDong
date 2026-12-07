@@ -35,6 +35,9 @@ Nhớ tắt AltTab khi dùng, vì hai app cùng giành ⌥Tab.
 - Cửa sổ đè đúng lên notch, đo kích thước notch lúc chạy.
 - Rê chuột vào: xem nhanh CPU, RAM, pin, SSD trống. Bấm: mở rộng (vòng sức khỏe máy, pin). Rời chuột: thu lại.
 - Số liệu chỉ được đo khi island đang mở; thu gọn là dừng hẳn.
+- Pomodoro (25/5/15 phút): khi chạy, cánh trái notch hiện thời gian còn lại; hết giờ thì notch báo và kêu một tiếng.
+- Giữ máy thức (thay Amphetamine): 30 phút, 1 giờ, 2 giờ hoặc đến khi tắt; cánh phải hiện cốc cà phê; tự tắt khi pin dưới 20%.
+- Chuột phải vào notch: bật nhanh Pomodoro, giữ máy thức.
 - Tự ẩn khi app đang dùng ở chế độ toàn màn hình.
 
 Quy tắc phát triển, cấu trúc và lộ trình: xem [AGENTS.md](AGENTS.md).
