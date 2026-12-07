@@ -1,35 +1,35 @@
 import AppKit
 import SwiftUI
 
-/// Quản lý cửa sổ notch: kích thước theo trạng thái, đổi màn hình, ẩn khi toàn màn hình.
+/// Quản lý cửa sổ notch.
+/// Cửa sổ giữ kích thước cố định (đủ cho trạng thái lớn nhất) để hiệu ứng không bị giật;
+/// ngoài vùng island thì cho click xuyên qua xuống menu bar và app bên dưới.
 @MainActor
 final class NotchWindowController: NSObject {
     private let model: NotchViewModel
     private let panel: NotchPanel
-    private let container: NotchContainerView
     private let hosting: FirstMouseHostingView
     private let fullscreen = FullscreenWatcher()
-    private var shrinkTask: Task<Void, Never>?
+    private var monitors: [Any] = []
+    private var mouseInside = false
 
     init(screen: NSScreen) {
         let model = NotchViewModel(geometry: NotchGeometry(screen: screen))
-        let frame = Self.frame(for: .closed, model: model)
+        let frame = Self.frame(for: model)
         self.model = model
         self.panel = NotchPanel.make(frame: frame)
-        self.container = NotchContainerView(frame: NSRect(origin: .zero, size: frame.size))
         self.hosting = FirstMouseHostingView(rootView: NotchView(model: model))
         super.init()
 
-        container.model = model
-        // Không để SwiftUI tự đổi kích thước cửa sổ; controller tự quyết.
+        // Không để SwiftUI tự đổi kích thước cửa sổ.
         hosting.sizingOptions = []
-        hosting.frame = container.bounds
+        hosting.frame = NSRect(origin: .zero, size: frame.size)
         hosting.autoresizingMask = [.width, .height]
-        container.addSubview(hosting)
-        panel.contentView = container
+        panel.contentView = hosting
+        panel.ignoresMouseEvents = true
 
-        model.onStateChange = { [weak self] old, new in
-            self?.stateWillChange(from: old, to: new)
+        model.onStateChanged = { [weak self] _ in
+            self?.updateMouse()
         }
         fullscreen.onChange = { [weak self] isFullscreen in
             self?.setHiddenForFullscreen(isFullscreen)
@@ -43,12 +43,19 @@ final class NotchWindowController: NSObject {
     func start() {
         panel.orderFrontRegardless()
         fullscreen.start()
+        // Chỉ chạy khi chuột di chuyển (không hỏi vòng); việc xử lý chỉ là so một hình chữ nhật.
+        let global = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
+            self?.updateMouse()
+        }
+        let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
+            self?.updateMouse()
+            return event
+        }
+        monitors = [global, local].compactMap { $0 }
     }
 
-    // MARK: - Kích thước
-
-    private static func frame(for state: NotchState, model: NotchViewModel) -> NSRect {
-        let size = model.windowSize(for: state)
+    private static func frame(for model: NotchViewModel) -> NSRect {
+        let size = model.windowSize
         let geo = model.geometry
         return NSRect(x: (geo.centerX - size.width / 2).rounded(),
                       y: geo.topY - size.height,
@@ -56,20 +63,20 @@ final class NotchWindowController: NSObject {
                       height: size.height)
     }
 
-    /// Nở to: đổi khung cửa sổ ngay rồi mới chạy hiệu ứng.
-    /// Thu nhỏ: chạy hiệu ứng xong mới thu khung, để không bị cắt hình giữa chừng.
-    private func stateWillChange(from old: NotchState, to new: NotchState) {
-        shrinkTask?.cancel()
-        let target = Self.frame(for: new, model: model)
-        let current = panel.frame
-        if target.width >= current.width && target.height >= current.height {
-            panel.setFrame(target, display: true)
+    /// Chuột có nằm trong vùng island không: quyết định mở/thu,
+    /// và chỉ nhận click khi chuột ở trên island (ngoài đó click xuyên qua).
+    private func updateMouse() {
+        guard panel.isVisible else { return }
+        let inside = model.hotZone(for: model.state).contains(NSEvent.mouseLocation)
+        if panel.ignoresMouseEvents == inside {
+            panel.ignoresMouseEvents = !inside
+        }
+        guard inside != mouseInside else { return }
+        mouseInside = inside
+        if inside {
+            model.mouseEntered()
         } else {
-            shrinkTask = Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 450_000_000)
-                guard let self, !Task.isCancelled, self.model.state == new else { return }
-                self.panel.setFrame(target, display: true)
-            }
+            model.mouseExited()
         }
     }
 
@@ -79,16 +86,20 @@ final class NotchWindowController: NSObject {
         guard let screen = NotchGeometry.targetScreen() else { return }
         model.forceClose()
         model.geometry = NotchGeometry(screen: screen)
-        panel.setFrame(Self.frame(for: .closed, model: model), display: true)
+        panel.setFrame(Self.frame(for: model), display: true)
+        mouseInside = false
+        updateMouse()
     }
 
     private func setHiddenForFullscreen(_ isFullscreen: Bool) {
         if isFullscreen {
             model.forceClose()
-            panel.setFrame(Self.frame(for: .closed, model: model), display: false)
+            mouseInside = false
+            panel.ignoresMouseEvents = true
             panel.orderOut(nil)
         } else {
             panel.orderFrontRegardless()
+            updateMouse()
         }
     }
 }

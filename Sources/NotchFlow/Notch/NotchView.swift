@@ -2,6 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Toàn bộ nội dung vẽ trong cửa sổ notch.
+/// Chỉ khung đen (và hình cắt) đổi kích thước theo hiệu ứng; nội dung bên trong luôn dàn trang
+/// ở kích thước cuối cùng nên không phải tính lại ở mỗi khung hình → mượt hơn.
 struct NotchView: View {
     @ObservedObject var model: NotchViewModel
 
@@ -9,53 +11,68 @@ struct NotchView: View {
         let state = model.state
         let size = model.bodySize(for: state)
         let shoulder = model.topRadius(for: state)
+        let shape = NotchShape(topRadius: shoulder, bottomRadius: model.bottomRadius(for: state))
         // Màn ngoài không có notch thật: lúc thu gọn thì không vẽ gì cả.
         let visible = state != .closed || model.geometry.hasNotch
 
         ZStack(alignment: .top) {
-            NotchShape(topRadius: shoulder, bottomRadius: model.bottomRadius(for: state))
-                .fill(Color.black)
-                .frame(width: size.width + shoulder * 2, height: size.height)
-                .shadow(color: .black.opacity(state == .closed ? 0 : 0.4), radius: 16, x: 0, y: 8)
-                .opacity(visible ? 1 : 0)
-
-            NotchContent(state: state, notchSize: model.geometry.notchSize)
-                .frame(width: size.width, height: size.height, alignment: .top)
-                .clipped()
+            Color.black
+            NotchContent(state: state,
+                         notchSize: model.geometry.notchSize,
+                         peekSize: model.bodySize(for: .peek),
+                         openSize: model.bodySize(for: .open))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .contentShape(Rectangle())
+        .frame(width: size.width + shoulder * 2, height: size.height, alignment: .top)
+        .clipShape(shape)
+        .opacity(visible ? 1 : 0)
+        .contentShape(shape)
         .onTapGesture { model.tapped() }
         .contextMenu {
             Button("Thu gọn") { model.forceClose() }
             Divider()
             Button("Thoát NotchFlow") { NSApp.terminate(nil) }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.locale, Locale(identifier: "vi_VN"))
         .preferredColorScheme(.dark)
     }
 }
 
-/// Nội dung bên trong theo từng trạng thái.
+/// Nội dung theo từng trạng thái, mỗi trạng thái có kích thước cố định của riêng nó.
 struct NotchContent: View {
     let state: NotchState
     let notchSize: CGSize
+    let peekSize: CGSize
+    let openSize: CGSize
+
+    /// Hiện ra: mờ dần vào và hơi phóng từ trên xuống, trễ một chút sau khi khung bắt đầu nở.
+    /// Biến mất: tắt rất nhanh để khung thu lại gọn.
+    private var appear: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .top))
+                .animation(.easeOut(duration: 0.22).delay(0.06)),
+            removal: .opacity.animation(.easeIn(duration: 0.08))
+        )
+    }
 
     var body: some View {
         switch state {
         case .closed:
             Color.clear
+                .frame(width: 1, height: 1)
         case .peek:
             PeekView()
                 .padding(.top, notchSize.height + 2)
                 .padding(.horizontal, 22)
-                .transition(.opacity)
+                .frame(width: peekSize.width, height: peekSize.height, alignment: .top)
+                .transition(appear)
         case .open:
             OpenView(notchWidth: notchSize.width)
                 .padding(.top, 8)
                 .padding(.horizontal, 22)
                 .padding(.bottom, 18)
-                .transition(.opacity)
+                .frame(width: openSize.width, height: openSize.height, alignment: .top)
+                .transition(appear)
         }
     }
 }

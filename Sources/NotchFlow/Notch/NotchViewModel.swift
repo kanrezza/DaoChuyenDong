@@ -7,6 +7,14 @@ enum NotchState: Equatable {
     case peek
     /// Bấm vào: mở rộng đầy đủ.
     case open
+
+    var rank: Int {
+        switch self {
+        case .closed: return 0
+        case .peek: return 1
+        case .open: return 2
+        }
+    }
 }
 
 @MainActor
@@ -14,16 +22,16 @@ final class NotchViewModel: ObservableObject {
     @Published private(set) var state: NotchState = .closed
     @Published var geometry: NotchGeometry
 
-    /// Gọi TRƯỚC khi trạng thái đổi, để cửa sổ kịp nở to trước khi hiệu ứng chạy.
-    var onStateChange: ((NotchState, NotchState) -> Void)?
+    /// Gọi SAU khi trạng thái đổi (controller cập nhật vùng nhận chuột).
+    var onStateChanged: ((NotchState) -> Void)?
 
     private var pending: Task<Void, Never>?
     private var hovering = false
 
     /// Thời gian chờ trước khi mở xem nhanh (tránh mở nhầm khi chuột lướt qua).
-    private let hoverDelay = 0.12
+    private let hoverDelay = 0.08
     /// Thời gian chờ trước khi thu lại sau khi chuột rời đi.
-    private let leaveDelay = 0.35
+    private let leaveDelay = 0.3
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
@@ -56,12 +64,22 @@ final class NotchViewModel: ObservableObject {
         }
     }
 
-    /// Kích thước cửa sổ: thân + hai vai + chỗ cho bóng đổ (khi đang mở).
-    func windowSize(for state: NotchState) -> CGSize {
-        let body = bodySize(for: state)
-        let margin: CGFloat = state == .closed ? 0 : 28
-        return CGSize(width: body.width + topRadius(for: state) * 2 + margin * 2,
-                      height: body.height + margin)
+    /// Cửa sổ giữ cố định ở kích thước lớn nhất (cộng chỗ cho hiệu ứng lò xo vượt đà),
+    /// để không phải đổi khung cửa sổ trong lúc hiệu ứng chạy.
+    var windowSize: CGSize {
+        let open = bodySize(for: .open)
+        return CGSize(width: open.width + topRadius(for: .open) * 2 + 60,
+                      height: open.height + 30)
+    }
+
+    /// Vùng nhận chuột của island ở trạng thái đang có, theo toạ độ màn hình.
+    func hotZone(for state: NotchState) -> CGRect {
+        let size = bodySize(for: state)
+        let pad: CGFloat = state == .closed ? 2 : 6
+        return CGRect(x: geometry.centerX - size.width / 2 - pad,
+                      y: geometry.topY - size.height - pad,
+                      width: size.width + pad * 2,
+                      height: size.height + pad + 2)
     }
 
     // MARK: - Chuột
@@ -111,14 +129,18 @@ final class NotchViewModel: ObservableObject {
 
     private func set(_ newState: NotchState, animated: Bool = true) {
         guard newState != state else { return }
-        let old = state
-        onStateChange?(old, newState)
         if animated {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
+            // Nở ra: lò xo hơi nảy như Dynamic Island. Thu lại: nhanh, gọn, không nảy.
+            let growing = newState.rank > state.rank
+            let animation: Animation = growing
+                ? .spring(response: 0.42, dampingFraction: 0.76)
+                : .spring(response: 0.3, dampingFraction: 0.92)
+            withAnimation(animation) {
                 state = newState
             }
         } else {
             state = newState
         }
+        onStateChanged?(newState)
     }
 }

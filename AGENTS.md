@@ -27,7 +27,10 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 ## Nguyên tắc bắt buộc
 
 1. **Nhẹ là trên hết.**
-   - Khi notch thu gọn: không có timer, không đo định kỳ, không theo dõi chuột toàn hệ thống. CPU phải gần 0%.
+   - Khi notch thu gọn: không có timer, không đo định kỳ. CPU phải gần 0%.
+   - Chuột chỉ được theo dõi bằng sự kiện (chạy khi chuột di chuyển, không hỏi vòng), và việc xử lý chỉ là so một hình chữ nhật.
+   - Hiệu ứng phải mượt: cửa sổ notch giữ kích thước cố định, chỉ khung đen đổi kích thước; nội dung bên trong
+     dàn trang ở kích thước cuối cùng; không dùng bóng đổ hay blur trên phần đang chạy hiệu ứng.
    - Chỉ đo hoặc cập nhật khi phần giao diện đó đang hiện.
    - Ngân sách RAM: lúc rảnh dưới 60 MB, lúc cao nhất dưới 100 MB. Thêm module xong phải đo lại trong Activity Monitor.
 2. **Bám đúng notch thật.**
