@@ -1,0 +1,15 @@
+import AppKit
+
+/// Điểm vào của app. Dùng AppKit trực tiếp (không dùng SwiftUI App) để tự quản lý cửa sổ notch.
+@main
+enum NotchFlowMain {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        // Không hiện icon ở Dock, không chiếm menu bar.
+        app.setActivationPolicy(.accessory)
+        app.run()
+    }
+}
