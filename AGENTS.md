@@ -25,12 +25,14 @@ Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 ```
 Sources/NotchFlow/
   App/       điểm vào, AppDelegate
-  Notch/     cửa sổ notch: đo notch, hình, trạng thái, giao diện
+  Notch/     cửa sổ notch (NotchGeometry.targetScreen chọn màn theo "Ưu tiên màn ngoài"; màn không notch vẽ notch ảo): đo notch, hình, trạng thái, giao diện
   System/    theo dõi hệ thống: toàn màn hình, phím tắt (Carbon), quyền hệ thống, cảnh báo Spotless (watch.jsonl),
              AppSettings (cài đặt trong UserDefaults; mỗi phần có start/stop và tự bật/tắt theo cài đặt), mở cùng macOS
   Modules/   mỗi tính năng một thư mục
     MacHealth/  CPU, RAM, pin, SSD (chỉ đo khi island mở)
-    Switcher/   chuyển cửa sổ ⌥Tab: liệt kê qua Accessibility, ảnh qua ScreenCaptureKit
+    Switcher/   chuyển cửa sổ ⌥Tab: liệt kê qua Accessibility, ảnh qua ScreenCaptureKit; cửa sổ ở Space khác
+                (kể cả app toàn màn hình) qua WindowServer + SLSCopySpacesForWindows, chuyển tới bằng
+                _SLPSSetFrontProcessWithOptions (Spaces.swift, cách của AltTab/yabai)
     Pomodoro/   25/5/15 phút, cánh trái khi thu gọn, thông báo khi hết giờ
     KeepAwake/  giữ máy thức (thay Amphetamine), cánh phải khi thu gọn, tự tắt khi pin < 20%
     Shelf/      kệ file: kéo thả vào notch, chỉ lưu đường dẫn (shelf.json), kéo ra app khác
@@ -105,6 +107,8 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 - [ ] Activity Monitor: RAM trong ngân sách, CPU ~0% khi thu gọn.
 - [ ] ⌥Tab: hiện lưới cửa sổ, Tab/⇧Tab/mũi tên đổi ô, nhả ⌥ là chuyển đúng cửa sổ; bấm nhanh ⌥Tab là về cửa sổ trước.
 - [ ] Trong bảng: W đóng cửa sổ, M thu nhỏ, Q thoát app, Esc huỷ; app đang dùng không bị mất focus khi huỷ.
+- [ ] Brave toàn màn hình (cả YouTube toàn màn hình): ⌥Tab vẫn thấy đủ cửa sổ ở bàn làm việc; chọn một cái thì
+      macOS chuyển đúng sang Space đó; từ bàn làm việc ⌥Tab cũng thấy và quay lại được Brave toàn màn hình.
 - [ ] Kéo file từ Finder lên notch: notch mở tab Kệ file; thả vào thì file nằm trên kệ, file gốc không đổi.
 - [ ] Kéo file từ kệ ra Finder/app khác được; notch không thu lại giữa chừng.
 - [ ] Spotless ghi cảnh báo mới vào watch.jsonl: notch báo trong vài giây; bấm vào thì mở Spotless.
@@ -127,6 +131,17 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
       "NotchFlow quay màn hình" để chỉnh điều kiện nhận nút Dừng trên menu bar.
 - [ ] ⌘⇧4 chụp: notch hiện ảnh nhỏ (chậm ~5 giây nếu bật "Hiện ảnh thu nhỏ nổi" của macOS); kéo ảnh vào app
       khác được; Chép rồi ⌘V vào chat ra ảnh.
+- [ ] Cắm màn 2K (Cài đặt → "Ưu tiên màn ngoài" bật): island chuyển sang giữa mép trên màn 2K, có notch ảo đen
+      cao bằng menu bar; rút cáp về lại notch MacBook; tắt tuỳ chọn thì về MacBook ngay. App toàn màn hình ở
+      màn kia không làm island ẩn.
+- [ ] Cài đặt → Kích cỡ Lớn / Rất lớn: island to đều mà chữ vẫn nét, vùng rê chuột to theo; lúc thu gọn trên notch
+      thật vẫn khớp notch, notch ảo màn ngoài rộng theo.
+      QUY ƯỚC: mọi con số kích thước trong view của island (cỡ chữ, khung, padding, spacing, bo góc) viết là sc(số)
+      (System/IslandScale.swift). KHÔNG dùng scaleEffect để phóng to: macOS kéo giãn ảnh đã vẽ nên chữ bị nhoè.
+      sc() đọc IslandScaleStore (@Observable, cần macOS 14) nên view nào gọi sc() trong body tự vẽ lại khi đổi cỡ,
+      co giãn mượt theo withAnimation ở Cài đặt. KHÔNG dựng lại island bằng .id() (mất chuyển động, nhảy cỡ giật)
+      và KHÔNG lưu sẵn kết quả sc() vào biến dài hạn (struct/model giữ lâu sẽ không đổi theo cỡ).
+      Bảng ⌥Tab (SwitcherView) là cửa sổ riêng, không theo Kích cỡ.
 - [ ] Cài đặt: tắt Nhạc thì hai cánh nhạc biến mất và perl thoát; tắt HUD thì macOS hiện HUD của nó;
       tắt ⌥Tab thì ⌥Tab trả về cho macOS; bật lại đều chạy ngay, không cần mở lại app.
 
@@ -134,7 +149,7 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 
 - v1: khung notch (tuần 1), Mac Health, Pomodoro, giữ máy thức, kệ file, cảnh báo từ Spotless.
 - v1.5: HUD âm lượng/độ sáng gọn, tab Điều khiển (độ sáng màn ngoài qua DDC, âm lượng, độ phân giải, tần số quét).
-- Chuyển cửa sổ có ảnh xem trước (cần quyền Trợ năng và Ghi màn hình). Chưa có: cửa sổ ở Space khác.
+- Chuyển cửa sổ có ảnh xem trước (cần quyền Trợ năng và Ghi màn hình), thấy cả cửa sổ ở Space khác / toàn màn hình.
 - v1.6 (đang thử): Nhạc qua trợ giúp perl + MediaRemote (cách của mediaremote-adapter, giấy phép BSD-3).
 - Không làm: tính năng kiểu Mac Mouse Fix (người dùng đã chốt).
 
