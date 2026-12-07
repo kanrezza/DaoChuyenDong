@@ -24,5 +24,7 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>NotchFlow hiện tên và pin tai nghe Bluetooth trên notch khi bạn kết nối. Mọi thứ xử lý trong máy.</string>
 </dict>
 </plist>

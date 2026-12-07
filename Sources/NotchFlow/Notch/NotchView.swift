@@ -83,7 +83,12 @@ struct NotchContent: View {
         let notchSize = model.geometry.notchSize
         switch state {
         case .closed:
-            if hasWings {
+            if let activity = model.activity {
+                let closedSize = model.bodySize(for: .closed)
+                ActivityWings(activity: activity, notchSize: notchSize)
+                    .frame(width: closedSize.width, height: closedSize.height)
+                    .transition(.opacity)
+            } else if hasWings {
                 let closedSize = model.bodySize(for: .closed)
                 CompactWings(pomodoro: model.pomodoro, keepAwake: model.keepAwake, music: music,
                              notchSize: notchSize)

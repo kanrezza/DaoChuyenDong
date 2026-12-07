@@ -13,6 +13,8 @@ final class NotchWindowController: NSObject {
     private let fullscreen = FullscreenWatcher()
     private let spotless = SpotlessWatcher()
     private let mediaKeys = MediaKeyTap()
+    private let power = PowerWatcher()
+    private let bluetooth = BluetoothWatcher()
     private var monitors: [Any] = []
     private var mouseInside = false
     private var subscriptions = Set<AnyCancellable>()
@@ -92,6 +94,28 @@ final class NotchWindowController: NSObject {
         }.store(in: &subscriptions)
         settings.$mediaKeysEnabled.removeDuplicates().sink { [weak self] enabled in
             if enabled { self?.startMediaKeys(force: true) } else { self?.mediaKeys.stop() }
+        }.store(in: &subscriptions)
+
+        // Cắm sạc / tai nghe: hai cánh dài ra vài giây. Chỉ thức dậy khi macOS báo nguồn điện
+        // hoặc Bluetooth đổi.
+        power.onPluggedIn = { [weak self] reading in
+            self?.model.showActivity(.charging(percent: reading.percent, isCharging: reading.charging))
+        }
+        bluetooth.onConnect = { [weak self] name, icon, battery in
+            self?.model.showActivity(.headphones(name: name, icon: icon, battery: battery))
+        }
+        bluetooth.onBattery = { [weak self] name, battery in
+            self?.model.updateHeadphoneBattery(name: name, battery: battery)
+        }
+        settings.$deviceAlertsEnabled.removeDuplicates().sink { [weak self] enabled in
+            guard let self else { return }
+            if enabled {
+                self.power.start()
+                self.bluetooth.start()
+            } else {
+                self.power.stop()
+                self.bluetooth.stop()
+            }
         }.store(in: &subscriptions)
     }
 

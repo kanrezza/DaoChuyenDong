@@ -1,0 +1,100 @@
+import SwiftUI
+
+/// Hai cánh notch lúc có thông báo thiết bị: trái là biểu tượng + chữ, phải là % pin + hình viên pin.
+/// Notch vẫn cao bằng notch thật, chỉ dài ra hai bên rồi tự thu lại.
+struct ActivityWings: View {
+    let activity: IslandActivity
+    let notchSize: CGSize
+
+    var body: some View {
+        let wing = activity.wingWidth
+        HStack(spacing: 0) {
+            HStack(spacing: 6) {
+                leading
+            }
+            .padding(.leading, 10)
+            .frame(width: wing, alignment: .leading)
+            // Vùng camera: để trống.
+            Color.clear
+                .frame(width: notchSize.width)
+            HStack(spacing: 5) {
+                trailing
+            }
+            .padding(.trailing, 11)
+            .frame(width: wing, alignment: .trailing)
+        }
+        .frame(height: notchSize.height)
+    }
+
+    @ViewBuilder private var leading: some View {
+        switch activity {
+        case let .charging(_, isCharging):
+            Image(systemName: "bolt.fill")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Color.green)
+            Text(isCharging ? "Đang sạc" : "Đã cắm sạc")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+        case let .headphones(name, icon, _):
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+            Text(name)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+    }
+
+    @ViewBuilder private var trailing: some View {
+        switch activity {
+        case let .charging(percent, _):
+            Text("\(percent)%")
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.green)
+            BatteryGlyph(percent: percent, tint: .green)
+        case let .headphones(_, _, battery):
+            if let value = battery?.display {
+                let tint: Color = value <= 20 ? .red : .green
+                Text("\(value)%")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(tint)
+                BatteryGlyph(percent: value, tint: tint)
+            } else {
+                Text("Đã kết nối")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Color(white: 0.6))
+                    .lineLimit(1)
+            }
+        }
+    }
+}
+
+/// Viên pin nhỏ tự vẽ (giống biểu tượng pin trên menu bar), phần đầy theo %.
+struct BatteryGlyph: View {
+    let percent: Int
+    let tint: Color
+
+    var body: some View {
+        let fraction = CGFloat(min(max(percent, 0), 100)) / 100
+        HStack(spacing: 1) {
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .stroke(Color.white.opacity(0.35), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .fill(tint)
+                    .frame(width: max(2, 17 * fraction), height: 7)
+                    .padding(.leading, 2)
+            }
+            .frame(width: 22, height: 11)
+            RoundedRectangle(cornerRadius: 1)
+                .fill(Color.white.opacity(0.35))
+                .frame(width: 1.5, height: 4)
+        }
+        .accessibilityLabel("Pin \(percent) phần trăm")
+    }
+}

@@ -9,7 +9,7 @@ struct SettingsView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 SettingsSectionTitle(text: "Tính năng")
                 SettingToggleRow(icon: "music.note", tint: Color(red: 1, green: 0.27, blue: 0.42),
                                  title: "Nhạc trên notch", isOn: $settings.musicEnabled)
@@ -17,6 +17,8 @@ struct SettingsView: View {
                                  title: "HUD âm lượng & độ sáng", isOn: $settings.mediaKeysEnabled)
                 SettingToggleRow(icon: "rectangle.on.rectangle", tint: Color(red: 0.55, green: 0.42, blue: 1),
                                  title: "⌥Tab chuyển cửa sổ", isOn: $settings.switcherEnabled)
+                SettingToggleRow(icon: "bolt.fill", tint: .green,
+                                 title: "Cắm sạc & tai nghe", isOn: $settings.deviceAlertsEnabled)
                 SettingToggleRow(icon: "bell.fill", tint: .orange,
                                  title: "Cảnh báo từ Spotless", isOn: $settings.spotlessEnabled)
             }
@@ -79,7 +81,7 @@ struct SettingsView: View {
             }
             .help("Thời gian nghỉ ngắn (nghỉ dài luôn 15 phút)")
         }
-        .frame(height: 25)
+        .frame(height: 22)
     }
 
     private static var version: String {
@@ -94,7 +96,7 @@ struct SettingsSectionTitle: View {
         Text(text)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(Color(white: 0.48))
-            .frame(height: 16, alignment: .topLeading)
+            .frame(height: 14, alignment: .topLeading)
     }
 }
 
@@ -106,10 +108,10 @@ struct SettingIcon: View {
 
     var body: some View {
         Image(systemName: icon)
-            .font(.system(size: 10.5, weight: .semibold))
+            .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(isOn ? Color.white : Color(white: 0.5))
-            .frame(width: 22, height: 22)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .frame(width: 20, height: 20)
+            .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous)
                 .fill(isOn ? tint : Color(white: 0.18)))
     }
 }
@@ -135,7 +137,7 @@ struct SettingToggleRow: View {
                 Spacer(minLength: 6)
                 MiniSwitch(isOn: isOn && enabled)
             }
-            .frame(height: 25)
+            .frame(height: 22)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

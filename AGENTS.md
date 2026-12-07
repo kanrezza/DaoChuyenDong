@@ -35,7 +35,10 @@ Sources/NotchFlow/
     Display/    tab Điều khiển: độ sáng màn tích hợp (DisplayServices), màn ngoài qua DDC (IOAVService) hoặc
                 làm tối phần mềm, độ phân giải / tần số quét (CGDisplayMode); âm lượng ở HUD/SoundCenter
     Music/      "Đang phát": bìa đĩa + sóng nhạc ở hai cánh, nút điều khiển khi rê chuột, mục Đang phát ở tab Chính
-    Settings/   trang Cài đặt (nút ⚙︎): bật/tắt Nhạc, HUD phím, ⌥Tab, cảnh báo Spotless; mở cùng macOS; Pomodoro
+    Settings/   trang Cài đặt (nút ⚙︎): bật/tắt Nhạc, HUD phím, ⌥Tab, cắm sạc & tai nghe, cảnh báo Spotless;
+                mở cùng macOS; Pomodoro
+    Devices/    cắm sạc (IOPS notification) và tai nghe Bluetooth (IOBluetooth connect notification, pin qua
+                thuộc tính riêng có kiểm tra trước): hai cánh dài ra 2,5–3,5 giây rồi thu
 Sources/NotchFlowMedia/
              thư viện ObjC để /usr/bin/perl nạp (app không liên kết): đọc MediaRemote, in JSON ra stdout,
              nhận lệnh qua stdin. Từ macOS 15.4 chỉ tiến trình của Apple đọc được MediaRemote, nên phải đi đường này.
@@ -103,6 +106,8 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 - [ ] Rê chuột khi có nhạc: tên bài + ba nút; bấm phát/dừng, bài tiếp/trước đúng app đang phát.
 - [ ] Tab Chính khi có nhạc: mục Đang phát, kéo thanh tiến độ để tua; bấm "Đang phát · app" mở app đó.
 - [ ] Thoát NotchFlow: tiến trình perl của phần Nhạc cũng tự thoát (`pgrep -fl notchflow_media`).
+- [ ] Cắm sạc: hai cánh hiện "⚡ Đang sạc · 91%" ~2,5 giây rồi thu; rút sạc thì không hiện gì.
+- [ ] Kết nối AirPods: hiện tên + % pin (tai yếu hơn) ~3,5 giây; chuột/bàn phím Bluetooth thì không hiện.
 - [ ] Cài đặt: tắt Nhạc thì hai cánh nhạc biến mất và perl thoát; tắt HUD thì macOS hiện HUD của nó;
       tắt ⌥Tab thì ⌥Tab trả về cho macOS; bật lại đều chạy ngay, không cần mở lại app.
 

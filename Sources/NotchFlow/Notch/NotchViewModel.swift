@@ -61,6 +61,9 @@ final class NotchViewModel: ObservableObject {
     @Published private(set) var dropTargeted = false
     /// HUD âm lượng / độ sáng đang hiện.
     @Published private(set) var hud: HUDInfo?
+    /// Thông báo thiết bị ở hai cánh (cắm sạc, tai nghe), tự thu lại sau vài giây.
+    @Published private(set) var activity: IslandActivity?
+    private var activityTask: Task<Void, Never>?
 
     /// Sức khỏe máy: chỉ đo khi island đang mở.
     let health = MacHealthMonitor()
@@ -101,7 +104,7 @@ final class NotchViewModel: ObservableObject {
 
     /// Có hoạt động cần hiện ở hai cánh khi thu gọn.
     var hasCompactActivity: Bool {
-        pomodoro.isActive || keepAwake.isActive || music.showsCompact
+        activity != nil || pomodoro.isActive || keepAwake.isActive || music.showsCompact
     }
 
     // MARK: - Kích thước theo trạng thái
@@ -111,6 +114,9 @@ final class NotchViewModel: ObservableObject {
         let n = geometry.notchSize
         switch state {
         case .closed:
+            if let activity {
+                return CGSize(width: n.width + activity.wingWidth * 2, height: n.height)
+            }
             return hasCompactActivity ? CGSize(width: n.width + Self.wingWidth * 2, height: n.height) : n
         case .peek:
             if let hud {
@@ -279,6 +285,32 @@ final class NotchViewModel: ObservableObject {
     // MARK: - HUD
 
     /// Hiện thanh âm lượng / độ sáng dưới notch; tự thu lại sau 1,4 giây.
+    /// Cắm sạc / tai nghe: hai cánh dài ra, hiện vài giây rồi thu lại.
+    /// Đang rê chuột hay mở notch thì thôi, không chen vào.
+    func showActivity(_ activity: IslandActivity) {
+        guard state == .closed else { return }
+        activityTask?.cancel()
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
+            self.activity = activity
+        }
+        let duration = activity.duration
+        activityTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.9)) {
+                self.activity = nil
+            }
+        }
+    }
+
+    /// Pin tai nghe đến sau lúc kết nối: cập nhật nếu thông báo của đúng tai nghe đó còn đang hiện.
+    func updateHeadphoneBattery(name: String, battery: HeadphoneBattery) {
+        guard case let .headphones(shownName, icon, _) = activity, shownName == name else { return }
+        withAnimation(.easeOut(duration: 0.2)) {
+            activity = .headphones(name: name, icon: icon, battery: battery)
+        }
+    }
+
     func showHUD(_ info: HUDInfo) {
         // Đang hiện thông báo/chỉ số mà chuyển sang HUD (hoặc đổi số hàng) thì co giãn mềm, không giật.
         if state == .peek, hud?.rowCount != info.rowCount {
@@ -370,6 +402,11 @@ final class NotchViewModel: ObservableObject {
 
     private func set(_ newState: NotchState, animated: Bool = true) {
         guard newState != state else { return }
+        // Rê chuột vào lúc đang có thông báo thiết bị: bỏ thông báo, mở như thường.
+        if newState != .closed, activity != nil {
+            activityTask?.cancel()
+            activity = nil
+        }
         if animated {
             // Nở ra: lò xo hơi nảy như Dynamic Island. Thu lại: nhanh, gọn, không nảy.
             let growing = newState.rank > state.rank
