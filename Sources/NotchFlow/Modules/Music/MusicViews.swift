@@ -174,7 +174,7 @@ struct TransportButton: View {
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(.white.opacity(dimmed ? 0.78 : 1))
                 // Khung cố định: đổi play ↔ pause không làm các nút xê dịch; vùng bấm vẫn đủ rộng.
-                .frame(width: size + 16, height: size + 14)
+                .frame(width: size + sc(16), height: size + sc(14))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle())
@@ -204,23 +204,23 @@ struct MusicPeekRow: View {
 
     var body: some View {
         if let track = music.track {
-            HStack(spacing: 10) {
-                ArtworkView(image: music.artwork, accent: music.accent, size: 36, radius: 9)
-                VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: sc(10)) {
+                ArtworkView(image: music.artwork, accent: music.accent, size: sc(36), radius: sc(9))
+                VStack(alignment: .leading, spacing: sc(1)) {
                     Text(track.title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: sc(13), weight: .semibold))
                         .foregroundStyle(.white)
                     musicSubtitle(track, music: music)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: sc(11), weight: .medium))
                 }
                 .lineLimit(1)
-                Spacer(minLength: 6)
-                TransportControls(music: music, isPlaying: track.isPlaying)
+                Spacer(minLength: sc(6))
+                TransportControls(music: music, isPlaying: track.isPlaying, side: sc(11), main: sc(15), spacing: sc(4))
                 WaveformView(playing: track.isPlaying, color: music.accent)
-                    .frame(width: 14, height: 12)
-                    .padding(.leading, 4)
+                    .frame(width: sc(14), height: sc(12))
+                    .padding(.leading, sc(4))
             }
-            .frame(height: 36)
+            .frame(height: sc(36))
         }
     }
 }
@@ -232,39 +232,39 @@ struct NowPlayingSection: View {
 
     var body: some View {
         if let track = music.track {
-            HStack(spacing: 12) {
+            HStack(spacing: sc(12)) {
                 // Bấm bìa đĩa để mở app đang phát, như trên iPhone.
                 Button {
                     music.openPlayer()
                 } label: {
-                    ArtworkView(image: music.artwork, accent: music.accent, size: 54, radius: 12)
+                    ArtworkView(image: music.artwork, accent: music.accent, size: sc(54), radius: sc(12))
                 }
                 .buttonStyle(PressableButtonStyle())
                 .help("Mở app đang phát")
 
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            HStack(spacing: 7) {
+                VStack(alignment: .leading, spacing: sc(6)) {
+                    HStack(spacing: sc(10)) {
+                        VStack(alignment: .leading, spacing: sc(1)) {
+                            HStack(spacing: sc(7)) {
                                 Text(track.title)
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(.system(size: sc(14), weight: .semibold))
                                     .foregroundStyle(.white)
                                     .lineLimit(1)
                                 WaveformView(playing: track.isPlaying, color: music.accent)
-                                    .frame(width: 12, height: 9)
+                                    .frame(width: sc(12), height: sc(9))
                             }
                             musicSubtitle(track, music: music)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: sc(11), weight: .medium))
                                 .lineLimit(1)
                         }
-                        Spacer(minLength: 10)
+                        Spacer(minLength: sc(10))
                         TransportControls(music: music, isPlaying: track.isPlaying,
-                                          side: 12, main: 17, spacing: 6)
+                                          side: sc(12), main: sc(17), spacing: sc(6))
                     }
                     MusicProgress(track: track) { music.seek(to: $0) }
                 }
             }
-            .frame(height: 54)
+            .frame(height: sc(54))
         }
     }
 }
@@ -281,11 +281,11 @@ struct MusicProgress: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let position = track.position(at: context.date) ?? 0
                 let fraction = dragFraction ?? min(max(position / duration, 0), 1)
-                HStack(spacing: 7) {
+                HStack(spacing: sc(7)) {
                     // Rộng theo chữ (video dài có giờ, "1:02:03"), tối thiểu 30 cho khỏi nhảy.
                     Text(Self.format(fraction * duration))
                         .fixedSize()
-                        .frame(minWidth: 30, alignment: .leading)
+                        .frame(minWidth: sc(30), alignment: .leading)
                     GeometryReader { geometry in
                         let width = geometry.size.width
                         ZStack(alignment: .leading) {
@@ -311,12 +311,12 @@ struct MusicProgress: View {
                         )
                         .animation(.easeOut(duration: 0.12), value: dragFraction == nil)
                     }
-                    .frame(height: 10)
+                    .frame(height: sc(10))
                     Text("−" + Self.format(duration - fraction * duration))
                         .fixedSize()
-                        .frame(minWidth: 34, alignment: .trailing)
+                        .frame(minWidth: sc(34), alignment: .trailing)
                 }
-                .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                .font(.system(size: sc(9.5), weight: .medium, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(Color(white: 0.42))
             }

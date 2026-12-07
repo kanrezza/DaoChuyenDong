@@ -5,13 +5,13 @@ struct PomodoroCompact: View {
     @ObservedObject var pomodoro: PomodoroTimer
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: sc(4)) {
             // Vòng chỉ cần nhích mỗi 15 giây; con số thì SwiftUI tự đếm.
             TimelineView(.periodic(from: .now, by: 15)) { context in
                 MiniRing(fraction: pomodoro.progress(at: context.date))
             }
-            .frame(width: 13, height: 13)
-            PomodoroTimeText(pomodoro: pomodoro, size: 12)
+            .frame(width: sc(13), height: sc(13))
+            PomodoroTimeText(pomodoro: pomodoro, size: sc(12))
         }
         .foregroundStyle(Color.orange)
         .opacity(pomodoro.isPaused ? 0.6 : 1)
@@ -24,10 +24,10 @@ struct MiniRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Color.orange.opacity(0.3), lineWidth: 2.5)
+                .stroke(Color.orange.opacity(0.3), lineWidth: sc(2.5))
             Circle()
                 .trim(from: 0, to: max(0.001, fraction))
-                .stroke(Color.orange, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .stroke(Color.orange, style: StrokeStyle(lineWidth: sc(2.5), lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
     }
@@ -66,16 +66,16 @@ struct PomodoroTile: View {
     @ObservedObject var pomodoro: PomodoroTimer
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: sc(6)) {
             TileHeader(icon: "timer", title: "\(pomodoro.phase.title) · \(pomodoro.sessionLabel)", tint: .orange)
-            PomodoroTimeText(pomodoro: pomodoro, size: 24, weight: .semibold)
+            PomodoroTimeText(pomodoro: pomodoro, size: sc(24), weight: .semibold)
                 .foregroundStyle(Color.orange)
             Spacer(minLength: 0)
-            HStack(spacing: 6) {
+            HStack(spacing: sc(6)) {
                 if pomodoro.isActive {
                     CircleButton(icon: pomodoro.isRunning ? "pause.fill" : "play.fill",
                                  fill: .orange, foreground: .black,
-                                 label: pomodoro.isRunning ? "Tạm dừng" : "Tiếp tục", size: 24) {
+                                 label: pomodoro.isRunning ? "Tạm dừng" : "Tiếp tục", size: sc(24)) {
                         pomodoro.toggle()
                     }
                 } else {
@@ -84,17 +84,17 @@ struct PomodoroTile: View {
                     }
                 }
                 CircleButton(icon: "forward.fill", fill: Color(white: 0.2), foreground: .white,
-                             label: "Bỏ qua", size: 24) {
+                             label: "Bỏ qua", size: sc(24)) {
                     pomodoro.skip()
                 }
                 if pomodoro.isActive {
                     CircleButton(icon: "stop.fill", fill: Color(white: 0.2), foreground: .white,
-                                 label: "Dừng hẳn", size: 24) {
+                                 label: "Dừng hẳn", size: sc(24)) {
                         pomodoro.reset()
                     }
                 }
             }
-            .frame(height: 24)
+            .frame(height: sc(24))
         }
         .compactTile()
     }

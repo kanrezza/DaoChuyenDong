@@ -96,15 +96,15 @@ struct HealthPeekRow: View {
         let s = health.snapshot
         HStack(spacing: 0) {
             StatPill(icon: "cpu", tint: .blue, value: HealthFormat.cpu(s), label: "CPU")
-            Spacer(minLength: 6)
+            Spacer(minLength: sc(6))
             StatPill(icon: "memorychip", tint: HealthFormat.ramTint(s), value: HealthFormat.ram(s), label: "RAM")
-            Spacer(minLength: 6)
+            Spacer(minLength: sc(6))
             StatPill(icon: HealthFormat.batteryIcon(s), tint: HealthFormat.batteryTint(s),
                      value: HealthFormat.battery(s), label: "Pin")
-            Spacer(minLength: 6)
+            Spacer(minLength: sc(6))
             StatPill(icon: "internaldrive", tint: .orange, value: HealthFormat.diskFree(s), label: "SSD trống")
         }
-        .frame(height: 40)
+        .frame(height: sc(40))
     }
 }
 
@@ -115,19 +115,19 @@ struct StatPill: View {
     let label: String
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: sc(7)) {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: sc(11), weight: .bold))
                 .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
+                .frame(width: sc(26), height: sc(26))
                 .background(Circle().fill(tint))
             VStack(alignment: .leading, spacing: 0) {
                 Text(value)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(.system(size: sc(14), weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .lineLimit(1)
                 Text(label)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: sc(10), weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -148,22 +148,22 @@ struct MachineTile: View {
         Button {
             HealthApps.open()
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: sc(12)) {
                 ZStack {
-                    Ring(fraction: s?.cpu ?? 0, color: .blue, diameter: 58, lineWidth: 5)
-                    Ring(fraction: HealthFormat.ramFraction(s), color: HealthFormat.ramTint(s), diameter: 42, lineWidth: 5)
-                    Ring(fraction: HealthFormat.diskUsedFraction(s), color: .orange, diameter: 26, lineWidth: 5)
+                    Ring(fraction: s?.cpu ?? 0, color: .blue, diameter: sc(58), lineWidth: sc(5))
+                    Ring(fraction: HealthFormat.ramFraction(s), color: HealthFormat.ramTint(s), diameter: sc(42), lineWidth: sc(5))
+                    Ring(fraction: HealthFormat.diskUsedFraction(s), color: .orange, diameter: sc(26), lineWidth: sc(5))
                 }
-                .frame(width: 58, height: 58)
-                VStack(alignment: .leading, spacing: 5) {
+                .frame(width: sc(58), height: sc(58))
+                VStack(alignment: .leading, spacing: sc(5)) {
                     LegendLine(name: "CPU", value: HealthFormat.cpu(s), color: .blue)
                     LegendLine(name: "RAM", value: HealthFormat.ram(s), color: HealthFormat.ramTint(s))
                     LegendLine(name: "SSD", value: HealthFormat.diskFree(s), color: .orange)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(.horizontal, 13)
-            .padding(.vertical, 12)
+            .padding(.horizontal, sc(13))
+            .padding(.vertical, sc(12))
             .background(RoundedRectangle(cornerRadius: TileStyle.radius, style: .continuous).fill(TileStyle.fill))
             .contentShape(RoundedRectangle(cornerRadius: TileStyle.radius, style: .continuous))
         }
@@ -198,15 +198,15 @@ struct LegendLine: View {
     let color: Color
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: sc(5)) {
             Text(name)
                 .foregroundStyle(color)
-                .frame(width: 28, alignment: .leading)
+                .frame(width: sc(28), alignment: .leading)
             Text(value)
                 .foregroundStyle(.white)
                 .monospacedDigit()
         }
-        .font(.system(size: 11.5, weight: .semibold))
+        .font(.system(size: sc(11.5), weight: .semibold))
         .lineLimit(1)
     }
 }
@@ -216,7 +216,7 @@ struct BatteryTile: View {
 
     var body: some View {
         let s = health.snapshot
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: sc(6)) {
             TileHeader(icon: HealthFormat.batteryIcon(s), title: "Pin", tint: HealthFormat.batteryTint(s))
             Text(HealthFormat.battery(s))
                 .font(TileStyle.value)
@@ -228,7 +228,7 @@ struct BatteryTile: View {
                 .foregroundStyle(TileStyle.detailColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
-                .frame(height: 24, alignment: .bottomLeading)
+                .frame(height: sc(24), alignment: .bottomLeading)
         }
         .compactTile()
     }

@@ -100,15 +100,15 @@ struct NotchContent: View {
                     .transition(.opacity)
             } else {
                 Color.clear
-                    .frame(width: 1, height: 1)
+                    .frame(width: sc(1), height: sc(1))
             }
         case .peek:
             let peekSize = model.bodySize(for: .peek)
             Group {
                 if let hud = model.hud {
                     HUDView(info: hud)
-                        .padding(.top, notchSize.height + 6)
-                        .padding(.horizontal, 16)
+                        .padding(.top, notchSize.height + sc(6))
+                        .padding(.horizontal, sc(16))
                 } else {
                     Group {
                         if let banner = model.banner {
@@ -117,13 +117,13 @@ struct NotchContent: View {
                             RecordingPeekRow(recording: recording)
                         } else if music.track != nil {
                             MusicPeekRow(music: music)
-                                .padding(.top, 2)
+                                .padding(.top, sc(2))
                         } else {
                             HealthPeekRow(health: model.health)
                         }
                     }
-                    .padding(.top, notchSize.height + 4)
-                    .padding(.horizontal, 18)
+                    .padding(.top, notchSize.height + sc(4))
+                    .padding(.horizontal, sc(18))
                 }
             }
             .frame(width: peekSize.width, height: peekSize.height, alignment: .top)
@@ -131,9 +131,9 @@ struct NotchContent: View {
         case .open:
             let openSize = model.bodySize(for: .open)
             OpenView(model: model, notchWidth: notchSize.width)
-                .padding(.top, 8)
-                .padding(.horizontal, 22)
-                .padding(.bottom, 18)
+                .padding(.top, sc(8))
+                .padding(.horizontal, sc(22))
+                .padding(.bottom, sc(18))
                 .frame(width: openSize.width, height: openSize.height, alignment: .top)
                 .transition(appear)
         }
@@ -154,42 +154,42 @@ struct CompactWings: View {
         let showsMusic = music.showsCompact && music.track != nil
         HStack(spacing: 0) {
             // Cánh trái: đang quay màn hình (ưu tiên), hoặc bìa đĩa (có nhạc), Pomodoro.
-            HStack(spacing: 6) {
+            HStack(spacing: sc(6)) {
                 if let startedAt = recording.startedAt {
                     RecordingWing(startedAt: startedAt)
                 } else if showsMusic {
-                    ArtworkView(image: music.artwork, accent: music.accent, size: 20, radius: 5)
+                    ArtworkView(image: music.artwork, accent: music.accent, size: sc(20), radius: sc(5))
                     if pomodoro.isActive {
                         // Đang có nhạc thì Pomodoro chỉ còn vòng nhỏ cho đủ chỗ.
                         TimelineView(.periodic(from: .now, by: 15)) { context in
                             MiniRing(fraction: pomodoro.progress(at: context.date))
                         }
-                        .frame(width: 13, height: 13)
+                        .frame(width: sc(13), height: sc(13))
                         .opacity(pomodoro.isPaused ? 0.6 : 1)
                     }
                 } else if pomodoro.isActive {
                     PomodoroCompact(pomodoro: pomodoro)
                 }
             }
-            .padding(.leading, 8)
+            .padding(.leading, sc(8))
             .frame(width: NotchViewModel.wingWidth, alignment: .leading)
             // Vùng camera: để trống.
             Color.clear
                 .frame(width: notchSize.width)
             // Cánh phải: giữ máy thức, sóng nhạc, đèn camera/micro (sát mép ngoài như iPhone).
-            HStack(spacing: 7) {
+            HStack(spacing: sc(7)) {
                 if keepAwake.isActive {
                     KeepAwakeCompact()
                 }
                 if showsMusic {
                     WaveformView(playing: music.track?.isPlaying == true, color: music.accent)
-                        .frame(width: 16, height: 12)
+                        .frame(width: sc(16), height: sc(12))
                 }
                 if privacy.isActive {
                     PrivacyDot(camera: privacy.cameraOn)
                 }
             }
-            .padding(.trailing, 10)
+            .padding(.trailing, sc(10))
             .frame(width: NotchViewModel.wingWidth, alignment: .trailing)
         }
         .frame(height: notchSize.height)
@@ -212,29 +212,29 @@ struct BannerRow: View {
     }
 
     private var plainRow: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: sc(10)) {
             Image(systemName: banner.icon)
-                .font(.system(size: 14, weight: .bold))
+                .font(.system(size: sc(14), weight: .bold))
                 .foregroundStyle(.black)
-                .frame(width: 32, height: 32)
+                .frame(width: sc(32), height: sc(32))
                 .background(Circle().fill(banner.tint))
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: sc(1)) {
                 Text(banner.title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: sc(14), weight: .semibold))
                     .foregroundStyle(.white)
                 Text(banner.subtitle)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: sc(11), weight: .medium))
                     .foregroundStyle(.secondary)
             }
             .lineLimit(1)
             Spacer(minLength: 0)
             if banner.action == .openSpotless {
                 Image(systemName: "arrow.up.forward.app")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: sc(13), weight: .semibold))
                     .foregroundStyle(.secondary)
             }
         }
-        .frame(height: 40)
+        .frame(height: sc(40))
     }
 }
 
@@ -247,24 +247,24 @@ struct FileBannerRow: View {
     @State private var copied = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: sc(10)) {
             preview
                 .onDrag {
                     onDragStart()
                     return NSItemProvider(contentsOf: file) ?? NSItemProvider()
                 }
                 .help("Kéo vào app khác")
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: sc(1)) {
                 Text(banner.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: sc(13), weight: .semibold))
                     .foregroundStyle(.white)
                     .truncationMode(.middle)
                 Text(banner.subtitle)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: sc(11), weight: .medium))
                     .foregroundStyle(Color(white: 0.55))
             }
             .lineLimit(1)
-            Spacer(minLength: 6)
+            Spacer(minLength: sc(6))
             if banner.fileKind == .screenshot, !ScreenCaptureFiles.isMovie(file) {
                 // Ảnh chụp: chép vào clipboard để dán thẳng vào chat.
                 TilePrimaryButton(icon: copied ? "checkmark" : nil, title: copied ? "Đã chép" : "Chép",
@@ -281,16 +281,16 @@ struct FileBannerRow: View {
                 NSWorkspace.shared.activateFileViewerSelecting([file])
             } label: {
                 Image(systemName: "folder")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: sc(11), weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 24, height: 24)
+                    .frame(width: sc(24), height: sc(24))
                     .background(Circle().fill(Color(white: 0.2)))
                     .contentShape(Circle())
             }
             .buttonStyle(PressableButtonStyle())
             .help("Hiện trong Finder")
         }
-        .frame(height: 40)
+        .frame(height: sc(40))
     }
 
     /// Ảnh chụp màn hình: ảnh nhỏ thật, bo góc có viền mảnh. File khác: biểu tượng của Finder.
@@ -300,15 +300,15 @@ struct FileBannerRow: View {
                 .resizable()
                 .interpolation(.high)
                 .aspectRatio(contentMode: .fill)
-                .frame(width: 44, height: 34)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(Color.white.opacity(0.18), lineWidth: 1))
+                .frame(width: sc(44), height: sc(34))
+                .clipShape(RoundedRectangle(cornerRadius: sc(6), style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: sc(6), style: .continuous)
+                    .stroke(Color.white.opacity(0.18), lineWidth: sc(1)))
         } else {
             Image(nsImage: NSWorkspace.shared.icon(forFile: file.path))
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 34, height: 34)
+                .frame(width: sc(34), height: sc(34))
         }
     }
 }
@@ -329,27 +329,27 @@ struct OpenView: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: sc(14)) {
             // Hàng trên cùng nằm hai bên camera: tab bên trái; ngày và cài đặt bên phải.
             HStack(spacing: 0) {
                 TabPills(selected: model.tab, shelfCount: shelf.items.count) { model.select($0) }
-                Spacer(minLength: notchWidth + 24)
+                Spacer(minLength: notchWidth + sc(24))
                 TimelineView(.everyMinute) { context in
                     Text(context.date, format: .dateTime.weekday(.wide).day().month(.defaultDigits))
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: sc(12), weight: .semibold))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                .padding(.trailing, 10)
+                .padding(.trailing, sc(10))
                 // Cài đặt: bấm để mở, bấm lần nữa để quay về tab Chính.
                 Button {
                     model.select(model.tab == .settings ? .main : .settings)
                 } label: {
                     let active = model.tab == .settings
                     Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: sc(13), weight: .semibold))
                         .foregroundStyle(active ? Color.white : Color(white: 0.56))
-                        .frame(width: 28, height: 28)
+                        .frame(width: sc(28), height: sc(28))
                         .background(Circle().fill(Color(white: active ? 0.23 : 0.12)))
                         .contentShape(Circle())
                 }
@@ -357,7 +357,7 @@ struct OpenView: View {
                 .help("Cài đặt NotchFlow")
                 .accessibilityLabel("Cài đặt")
             }
-            .frame(height: 28)
+            .frame(height: sc(28))
 
             switch model.tab {
             case .main:
@@ -394,24 +394,24 @@ struct TabPills: View {
     let onSelect: (OpenTab) -> Void
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: sc(2)) {
             ForEach(OpenTab.pills, id: \.self) { tab in
                 let isSelected = tab == selected
                 Button {
                     onSelect(tab)
                 } label: {
                     Text(tab == .shelf && shelfCount > 0 ? "\(tab.title) · \(shelfCount)" : tab.title)
-                        .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                        .font(.system(size: sc(12), weight: isSelected ? .semibold : .medium))
                         .foregroundStyle(isSelected ? Color.white : Color(white: 0.56))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, sc(12))
+                        .padding(.vertical, sc(5))
                         .background(Capsule().fill(isSelected ? Color(white: 0.23) : Color.clear))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(3)
+        .padding(sc(3))
         .background(Capsule().fill(Color(white: 0.11)))
     }
 }
@@ -422,18 +422,18 @@ struct ComingSoon: View {
     let note: String
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: sc(8)) {
             Image(systemName: icon)
-                .font(.system(size: 26, weight: .semibold))
+                .font(.system(size: sc(26), weight: .semibold))
                 .foregroundStyle(Color(white: 0.6))
             Text(title)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: sc(14), weight: .semibold))
             Text(note)
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: sc(12), weight: .medium))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(white: 0.08)))
+        .background(RoundedRectangle(cornerRadius: sc(20), style: .continuous).fill(Color(white: 0.08)))
     }
 }
 
@@ -441,7 +441,7 @@ extension View {
     /// Nền chung của các ô trong phần mở rộng.
     func tileBackground() -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(14)
+            .padding(sc(14))
             .background(RoundedRectangle(cornerRadius: TileStyle.radius, style: .continuous).fill(TileStyle.fill))
     }
 }

@@ -6,7 +6,7 @@ private let awakeBlue = Color(red: 0.25, green: 0.61, blue: 1)
 struct KeepAwakeCompact: View {
     var body: some View {
         Image(systemName: "cup.and.saucer.fill")
-            .font(.system(size: 12, weight: .semibold))
+            .font(.system(size: sc(12), weight: .semibold))
             .foregroundStyle(awakeBlue)
             .accessibilityLabel("Đang giữ máy thức")
     }
@@ -20,7 +20,7 @@ struct KeepAwakeTile: View {
 
     var body: some View {
         let tint = keepAwake.isActive ? awakeBlue : Color(white: 0.6)
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: sc(6)) {
             TileHeader(icon: "cup.and.saucer.fill", title: "Giữ máy thức", tint: tint)
             value
                 .font(TileStyle.value)
@@ -28,7 +28,7 @@ struct KeepAwakeTile: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
-            HStack(spacing: 6) {
+            HStack(spacing: sc(6)) {
                 TilePrimaryButton(title: keepAwake.isActive ? "Tắt" : "Bật",
                                   fill: keepAwake.isActive ? Color(white: 0.2) : awakeBlue,
                                   foreground: .white) {
@@ -43,7 +43,7 @@ struct KeepAwakeTile: View {
                 }
                 .help("Chọn thời lượng (chọn là bật luôn)")
             }
-            .frame(height: 24)
+            .frame(height: sc(24))
         }
         .compactTile()
     }
@@ -73,11 +73,11 @@ struct SwitchButton: View {
         Button(action: action) {
             Capsule()
                 .fill(isOn ? Color.green : Color(white: 0.3))
-                .frame(width: 40, height: 24)
+                .frame(width: sc(40), height: sc(24))
                 .overlay(alignment: isOn ? .trailing : .leading) {
                     Circle()
                         .fill(Color.white)
-                        .padding(2)
+                        .padding(sc(2))
                 }
         }
         .buttonStyle(.plain)

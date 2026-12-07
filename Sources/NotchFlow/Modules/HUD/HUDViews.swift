@@ -29,7 +29,7 @@ struct HUDView: View {
         case let .brightness(builtIn, external, _):
             if let builtIn, let external {
                 // Hai màn: phân biệt bằng biểu tượng máy và màn rời thay cho nhãn chữ.
-                VStack(spacing: 6) {
+                VStack(spacing: sc(6)) {
                     HUDRow(icon: "laptopcomputer", value: builtIn)
                     HUDRow(icon: "display", value: external)
                 }
@@ -54,27 +54,27 @@ struct HUDRow: View {
 
     var body: some View {
         let clamped = CGFloat(min(max(value, 0), 1))
-        HStack(spacing: 9) {
+        HStack(spacing: sc(9)) {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: sc(11), weight: .semibold))
                 .foregroundStyle(.white.opacity(dimmed ? 0.45 : 0.85))
                 // Khung cố định để thanh không xê dịch khi biểu tượng loa đổi số vạch.
-                .frame(width: 18, alignment: .center)
+                .frame(width: sc(18), alignment: .center)
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.16))
                     Capsule().fill(Color.white.opacity(dimmed ? 0.4 : 1))
-                        .frame(width: max(geometry.size.width * clamped, clamped > 0 ? 4 : 0))
+                        .frame(width: max(geometry.size.width * clamped, clamped > 0 ? sc(4) : 0))
                 }
             }
-            .frame(height: 4)
+            .frame(height: sc(4))
             .animation(.easeOut(duration: 0.12), value: clamped)
             Text("\(Int((value * 100).rounded()))")
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                .font(.system(size: sc(10.5), weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.white.opacity(0.6))
-                .frame(width: 22, alignment: .trailing)
+                .frame(width: sc(22), alignment: .trailing)
         }
-        .frame(height: 16)
+        .frame(height: sc(16))
     }
 }

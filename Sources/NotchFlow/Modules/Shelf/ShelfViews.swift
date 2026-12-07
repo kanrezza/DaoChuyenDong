@@ -13,37 +13,37 @@ struct ShelfView: View {
         if shelf.items.isEmpty {
             DropHint(targeted: targeted)
         } else {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: sc(8)) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: sc(10)) {
                         ForEach(shelf.items) { item in
                             ShelfItemView(item: item, shelf: shelf, onDragOut: onDragOut)
                         }
                     }
                 }
-                HStack(spacing: 8) {
+                HStack(spacing: sc(8)) {
                     Text("\(shelf.items.count) mục · chỉ lưu đường dẫn, không sao chép file")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: sc(11), weight: .medium))
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                     Button {
                         shelf.clear()
                     } label: {
                         Text("Xoá kệ")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: sc(11), weight: .semibold))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, sc(10))
+                            .padding(.vertical, sc(4))
                             .background(Capsule().fill(Color(white: 0.2)))
                     }
                     .buttonStyle(.plain)
                     .help("Chỉ bỏ danh sách trên kệ, file của bạn vẫn nguyên chỗ cũ")
                 }
             }
-            .padding(6)
+            .padding(sc(6))
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(targeted ? dropBlue : Color.clear, lineWidth: 2)
+                RoundedRectangle(cornerRadius: sc(20), style: .continuous)
+                    .stroke(targeted ? dropBlue : Color.clear, lineWidth: sc(2))
             )
         }
     }
@@ -53,23 +53,23 @@ struct DropHint: View {
     let targeted: Bool
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
+        RoundedRectangle(cornerRadius: sc(20), style: .continuous)
             .strokeBorder(targeted ? dropBlue : Color(white: 0.3),
-                          style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                          style: StrokeStyle(lineWidth: sc(1.5), dash: [6, 5]))
             .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: sc(20), style: .continuous)
                     .fill(targeted ? dropBlue.opacity(0.12) : Color.clear)
             )
             .overlay(
-                VStack(spacing: 6) {
+                VStack(spacing: sc(6)) {
                     Image(systemName: "tray.and.arrow.down.fill")
-                        .font(.system(size: 24, weight: .semibold))
+                        .font(.system(size: sc(24), weight: .semibold))
                         .foregroundStyle(targeted ? dropBlue : Color(white: 0.6))
                     Text(targeted ? "Thả vào để giữ tạm" : "Kéo file vào notch để giữ tạm")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: sc(13), weight: .semibold))
                         .foregroundStyle(.white)
                     Text("Chỉ lưu đường dẫn, không sao chép file")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: sc(11), weight: .medium))
                         .foregroundStyle(.secondary)
                 }
             )
@@ -83,34 +83,34 @@ struct ShelfItemView: View {
 
     var body: some View {
         let exists = item.exists
-        VStack(spacing: 5) {
+        VStack(spacing: sc(5)) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.path))
                 .resizable()
-                .frame(width: 44, height: 44)
+                .frame(width: sc(44), height: sc(44))
             Text(item.name)
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: sc(11), weight: .medium))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .truncationMode(.middle)
             Text(exists ? item.sizeText : "Không còn ở chỗ cũ")
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: sc(10), weight: .medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
-        .padding(8)
-        .frame(width: 108, height: 118)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: 0.11)))
+        .padding(sc(8))
+        .frame(width: sc(108), height: sc(118))
+        .background(RoundedRectangle(cornerRadius: sc(16), style: .continuous).fill(Color(white: 0.11)))
         .overlay(alignment: .topTrailing) {
             Button {
                 shelf.remove(item)
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 13))
+                    .font(.system(size: sc(13)))
                     .foregroundStyle(Color(white: 0.55))
             }
             .buttonStyle(.plain)
-            .padding(5)
+            .padding(sc(5))
             .help("Bỏ khỏi kệ (file vẫn giữ nguyên)")
         }
         .opacity(exists ? 1 : 0.45)

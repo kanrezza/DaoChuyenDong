@@ -8,12 +8,12 @@ struct SettingsView: View {
     @State private var launchAtLogin = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: sc(10)) {
             // Tám công tắc chia hai cột cho gọn: cột trái là phần chính, cột phải là các loại thông báo.
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: sc(1)) {
                 SettingsSectionTitle(text: "Tính năng")
-                HStack(alignment: .top, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .top, spacing: sc(14)) {
+                    VStack(alignment: .leading, spacing: sc(1)) {
                         SettingToggleRow(icon: "music.note", tint: Color(red: 1, green: 0.27, blue: 0.42),
                                          title: "Nhạc", isOn: $settings.musicEnabled)
                             .help("Bìa đĩa, sóng nhạc, nút điều khiển trên notch")
@@ -27,7 +27,7 @@ struct SettingsView: View {
                                          title: "Spotless", isOn: $settings.spotlessEnabled)
                             .help("Cảnh báo từ Spotless Mac")
                     }
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: sc(1)) {
                         SettingToggleRow(icon: "bolt.fill", tint: .green,
                                          title: "Pin & tai nghe", isOn: $settings.deviceAlertsEnabled)
                             .help("Cắm sạc, pin yếu 20% / 10%, kết nối tai nghe Bluetooth")
@@ -45,7 +45,7 @@ struct SettingsView: View {
             }
             .compactTile()
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: sc(2)) {
                 SettingsSectionTitle(text: "Chung")
                 SettingToggleRow(icon: "power", tint: .green, title: "Mở cùng macOS",
                                  isOn: Binding(get: { launchAtLogin }, set: { value in
@@ -61,19 +61,19 @@ struct SettingsView: View {
                     .help("Cắm màn ngoài là notch tự chuyển sang đó, rút ra thì về lại MacBook")
                 pomodoroRow
                 Spacer(minLength: 0)
-                HStack(spacing: 6) {
+                HStack(spacing: sc(6)) {
                     Text("NotchFlow \(Self.version)")
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.system(size: sc(10.5), weight: .medium))
                         .foregroundStyle(Color(white: 0.34))
-                    Spacer(minLength: 6)
+                    Spacer(minLength: sc(6))
                     TilePrimaryButton(icon: "power", title: "Thoát", fill: Color(white: 0.2), foreground: .white) {
                         NSApp.terminate(nil)
                     }
                 }
-                .frame(height: 24)
+                .frame(height: sc(24))
             }
             .compactTile()
-            .frame(width: 264)
+            .frame(width: sc(264))
         }
         .onAppear {
             launchAtLogin = LaunchAtLogin.isEnabled
@@ -82,12 +82,12 @@ struct SettingsView: View {
 
     /// Pomodoro: phút tập trung và phút nghỉ, chọn bằng menu của macOS.
     private var pomodoroRow: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: sc(9)) {
             SettingIcon(icon: "timer", tint: .orange, isOn: true)
             Text("Pomodoro")
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: sc(12), weight: .medium))
                 .lineLimit(1)
-            Spacer(minLength: 6)
+            Spacer(minLength: sc(6))
             PopupPill(text: "\(settings.focusMinutes) phút") {
                 PopupMenu.show(AppSettings.focusChoices.map { minutes in
                     PopupMenu.Item(title: "Tập trung \(minutes) phút", checked: minutes == settings.focusMinutes) {
@@ -105,7 +105,7 @@ struct SettingsView: View {
             }
             .help("Thời gian nghỉ ngắn (nghỉ dài luôn 15 phút)")
         }
-        .frame(height: 22)
+        .frame(height: sc(22))
     }
 
     private static var version: String {
@@ -118,9 +118,9 @@ struct SettingsSectionTitle: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 11, weight: .semibold))
+            .font(.system(size: sc(11), weight: .semibold))
             .foregroundStyle(Color(white: 0.48))
-            .frame(height: 14, alignment: .topLeading)
+            .frame(height: sc(14), alignment: .topLeading)
     }
 }
 
@@ -132,10 +132,10 @@ struct SettingIcon: View {
 
     var body: some View {
         Image(systemName: icon)
-            .font(.system(size: 10, weight: .semibold))
+            .font(.system(size: sc(10), weight: .semibold))
             .foregroundStyle(isOn ? Color.white : Color(white: 0.5))
-            .frame(width: 20, height: 20)
-            .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+            .frame(width: sc(20), height: sc(20))
+            .background(RoundedRectangle(cornerRadius: sc(5.5), style: .continuous)
                 .fill(isOn ? tint : Color(white: 0.18)))
     }
 }
@@ -152,16 +152,16 @@ struct SettingToggleRow: View {
         Button {
             isOn.toggle()
         } label: {
-            HStack(spacing: 9) {
+            HStack(spacing: sc(9)) {
                 SettingIcon(icon: icon, tint: tint, isOn: isOn && enabled)
                 Text(title)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: sc(12), weight: .medium))
                     .foregroundStyle(enabled ? Color.white : Color(white: 0.45))
                     .lineLimit(1)
-                Spacer(minLength: 6)
+                Spacer(minLength: sc(6))
                 MiniSwitch(isOn: isOn && enabled)
             }
-            .frame(height: 22)
+            .frame(height: sc(22))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -178,11 +178,11 @@ struct MiniSwitch: View {
     var body: some View {
         Capsule()
             .fill(isOn ? Color.green : Color(white: 0.26))
-            .frame(width: 30, height: 18)
+            .frame(width: sc(30), height: sc(18))
             .overlay(alignment: isOn ? .trailing : .leading) {
                 Circle()
                     .fill(Color.white)
-                    .padding(2)
+                    .padding(sc(2))
             }
             .animation(.easeOut(duration: 0.15), value: isOn)
     }

@@ -7,12 +7,12 @@ struct ControlsTabView: View {
     @ObservedObject var sound: SoundCenter
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: sc(12)) {
             levels
                 .tileBackground()
             resolutions
                 .tileBackground()
-                .frame(width: 248)
+                .frame(width: sc(248))
         }
         .onAppear {
             display.refresh()
@@ -25,7 +25,7 @@ struct ControlsTabView: View {
 
     private var levels: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: sc(6)) {
                 SectionHeader(title: "Độ sáng", detail: externalDetail)
                 if let value = display.builtInBrightness {
                     LevelSlider(icon: display.external == nil ? "sun.max.fill" : "laptopcomputer",
@@ -37,8 +37,8 @@ struct ControlsTabView: View {
                                 enabled: external.ddcChecked) { display.setExternal($0) }
                 }
             }
-            Spacer(minLength: 10)
-            VStack(alignment: .leading, spacing: 6) {
+            Spacer(minLength: sc(10))
+            VStack(alignment: .leading, spacing: sc(6)) {
                 SectionHeader(title: "Âm thanh",
                               detail: soundDetail,
                               detailIcon: sound.output?.symbol)
@@ -65,7 +65,7 @@ struct ControlsTabView: View {
     // MARK: - Độ phân giải
 
     private var resolutions: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: sc(12)) {
             if let id = display.builtInID {
                 ResolutionRow(icon: "laptopcomputer",
                               name: "Màn tích hợp",
@@ -82,13 +82,13 @@ struct ControlsTabView: View {
                               onRate: { display.selectRate($0, for: id) })
             } else {
                 Spacer(minLength: 0)
-                HStack(spacing: 5) {
+                HStack(spacing: sc(5)) {
                     Image(systemName: "display")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: sc(9), weight: .semibold))
                     Text("Cắm màn ngoài để chỉnh ở đây")
                         .lineLimit(1)
                 }
-                .font(.system(size: 10.5, weight: .medium))
+                .font(.system(size: sc(10.5), weight: .medium))
                 .foregroundStyle(Color(white: 0.36))
             }
         }
@@ -102,14 +102,14 @@ struct SectionHeader: View {
     var detailIcon: String? = nil
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: sc(4)) {
             Text(title)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: sc(11), weight: .semibold))
                 .foregroundStyle(Color(white: 0.62))
-            Spacer(minLength: 8)
+            Spacer(minLength: sc(8))
             if let detailIcon {
                 Image(systemName: detailIcon)
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: sc(9), weight: .semibold))
             }
             if let detail {
                 Text(detail)
@@ -117,9 +117,9 @@ struct SectionHeader: View {
                     .truncationMode(.tail)
             }
         }
-        .font(.system(size: 10.5, weight: .medium))
+        .font(.system(size: sc(10.5), weight: .medium))
         .foregroundStyle(Color(white: 0.4))
-        .frame(height: 14)
+        .frame(height: sc(14))
     }
 }
 
@@ -132,21 +132,21 @@ struct LevelSlider: View {
     let onChange: (Float) -> Void
 
     /// Phần sáng luôn tối thiểu bằng chỗ biểu tượng để biểu tượng không rơi ra nền tối.
-    private static let knob: CGFloat = 26
+    private var knob: CGFloat { sc(26) }
 
     var body: some View {
         let clamped = CGFloat(min(max(value, 0), 1))
-        HStack(spacing: 10) {
+        HStack(spacing: sc(10)) {
             GeometryReader { geometry in
                 let width = geometry.size.width
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.1))
                     Capsule().fill(Color.white.opacity(enabled ? 0.92 : 0.22))
-                        .frame(width: max(Self.knob, width * clamped))
+                        .frame(width: max(knob, width * clamped))
                     Image(systemName: icon)
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: sc(10), weight: .bold))
                         .foregroundStyle(Color.black.opacity(enabled ? 0.62 : 0.45))
-                        .frame(width: Self.knob)
+                        .frame(width: knob)
                 }
                 .contentShape(Rectangle())
                 .gesture(
@@ -158,13 +158,13 @@ struct LevelSlider: View {
                         }
                 )
             }
-            .frame(height: 22)
+            .frame(height: sc(22))
             .animation(.easeOut(duration: 0.1), value: clamped)
             Text(enabled ? "\(Int((value * 100).rounded()))" : "–")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .font(.system(size: sc(11), weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(Color(white: 0.5))
-                .frame(width: 24, alignment: .trailing)
+                .frame(width: sc(24), alignment: .trailing)
         }
         .opacity(enabled ? 1 : 0.7)
         .accessibilityValue("\(Int((value * 100).rounded())) phần trăm")
@@ -180,18 +180,18 @@ struct ResolutionRow: View {
     let onRate: (Double) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 5) {
+        VStack(alignment: .leading, spacing: sc(6)) {
+            HStack(spacing: sc(5)) {
                 Image(systemName: icon)
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: sc(9), weight: .semibold))
                 Text(name)
                     .lineLimit(1)
             }
-            .font(.system(size: 11, weight: .semibold))
+            .font(.system(size: sc(11), weight: .semibold))
             .foregroundStyle(Color(white: 0.62))
 
             if let modes {
-                HStack(spacing: 6) {
+                HStack(spacing: sc(6)) {
                     PopupPill(text: modes.current?.label ?? "Độ phân giải") {
                         PopupMenu.show(modes.choices.map { choice in
                             PopupMenu.Item(title: choice.label, checked: choice == modes.current) {
@@ -210,7 +210,7 @@ struct ResolutionRow: View {
                         }
                     } else {
                         Text(Self.rateLabel(modes.currentRate))
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(.system(size: sc(10.5), weight: .medium))
                             .foregroundStyle(Color(white: 0.42))
                     }
                 }
@@ -230,17 +230,17 @@ struct PopupPill: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 4) {
+            HStack(spacing: sc(4)) {
                 Text(text)
                     .lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 7, weight: .bold))
+                    .font(.system(size: sc(7), weight: .bold))
                     .foregroundStyle(Color(white: 0.55))
             }
-            .font(.system(size: 10.5, weight: .semibold))
+            .font(.system(size: sc(10.5), weight: .semibold))
             .foregroundStyle(.white)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
+            .padding(.horizontal, sc(9))
+            .padding(.vertical, sc(4))
             .background(Capsule().fill(Color.white.opacity(0.1)))
             .contentShape(Capsule())
         }

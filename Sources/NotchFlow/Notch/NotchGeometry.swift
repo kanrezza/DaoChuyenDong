@@ -2,8 +2,13 @@ import AppKit
 
 /// Kích thước và vị trí notch, đo từ macOS lúc chạy (không ghi cứng con số).
 struct NotchGeometry {
-    /// Kích thước notch thật, đơn vị điểm. Màn không có notch thì là "notch ảo" cao bằng menu bar.
-    let notchSize: CGSize
+    /// Kích thước notch thật, đơn vị điểm. Màn không có notch thì là "notch ảo": rộng theo
+    /// Cài đặt → Kích cỡ (tính mỗi lần đọc nên co giãn cùng chuyển động đổi cỡ), cao bằng menu bar.
+    var notchSize: CGSize {
+        hasNotch ? measuredSize : CGSize(width: sc(measuredSize.width), height: measuredSize.height)
+    }
+    /// Notch thật: đo từ macOS. Notch ảo: rộng gốc 170 (cỡ Vừa), cao bằng menu bar.
+    private let measuredSize: CGSize
     /// Toạ độ x của tâm notch (toạ độ màn hình).
     let centerX: CGFloat
     /// Mép trên của màn hình (toạ độ màn hình, gốc ở góc dưới trái).
@@ -14,14 +19,14 @@ struct NotchGeometry {
     init(screen: NSScreen) {
         topY = screen.frame.maxY
         if let rect = screen.notchRect {
-            notchSize = rect.size
+            measuredSize = rect.size
             centerX = rect.midX
             hasNotch = true
         } else {
             // Màn ngoài: vẽ một "notch ảo" cao bằng menu bar, ở giữa mép trên.
             let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
-            // Cao luôn bằng menu bar cho khớp mép.
-            notchSize = CGSize(width: 170, height: menuBar > 0 ? min(max(menuBar, 22), 32) : 24)
+            // Cao luôn bằng menu bar cho khớp mép; rộng nhân Kích cỡ ở notchSize.
+            measuredSize = CGSize(width: 170, height: menuBar > 0 ? min(max(menuBar, 22), 32) : 24)
             centerX = screen.frame.midX
             hasNotch = false
         }

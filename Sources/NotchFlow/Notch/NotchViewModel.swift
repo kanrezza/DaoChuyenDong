@@ -91,8 +91,8 @@ final class NotchViewModel: ObservableObject {
     /// Gọi SAU khi trạng thái đổi (controller cập nhật vùng nhận chuột).
     var onStateChanged: ((NotchState) -> Void)?
 
-    /// Chiều rộng mỗi cánh khi thu gọn: đủ cho một con số, không che menu.
-    static let wingWidth: CGFloat = 62
+    /// Chiều rộng mỗi cánh khi thu gọn: đủ cho một con số, không che menu. To theo Cài đặt → Kích cỡ.
+    static var wingWidth: CGFloat { sc(62) }
 
     private var pending: Task<Void, Never>?
     private var hovering = false
@@ -125,29 +125,30 @@ final class NotchViewModel: ObservableObject {
     // MARK: - Kích thước theo trạng thái
 
     /// Kích thước phần thân đen, chưa tính hai vai.
+    /// Mọi phần ngoài notch thật đều nhân theo Cài đặt → Kích cỡ (sc), notch thật giữ nguyên cỡ máy.
     func bodySize(for state: NotchState) -> CGSize {
         let n = geometry.notchSize
         switch state {
         case .closed:
             if let activity {
-                return CGSize(width: n.width + activity.wingWidth * 2, height: n.height)
+                return CGSize(width: n.width + sc(activity.wingWidth) * 2, height: n.height)
             }
             return hasCompactActivity ? CGSize(width: n.width + Self.wingWidth * 2, height: n.height) : n
         case .peek:
             if let hud {
                 // HUD gọn: rộng bằng notch cộng hai cánh, chỉ nhô xuống dưới notch một dải mỏng.
                 let extra: CGFloat = hud.rowCount > 1 ? Self.hudTwoRowExtra : Self.hudOneRowExtra
-                return CGSize(width: n.width + Self.wingWidth * 2, height: n.height + extra)
+                return CGSize(width: n.width + Self.wingWidth * 2, height: n.height + sc(extra))
             }
             if banner == nil, recording.isRecording {
                 // Đang quay màn hình: hàng thời gian + nút Dừng, cỡ như thông báo.
-                return CGSize(width: max(n.width + 250, 440), height: n.height + 52)
+                return CGSize(width: max(n.width + sc(250), sc(440)), height: n.height + sc(52))
             }
             if banner == nil, music.track != nil {
                 // Nhạc: bìa đĩa, tên bài và ba nút điều khiển.
-                return CGSize(width: max(n.width + 250, 440), height: n.height + Self.musicPeekExtra)
+                return CGSize(width: max(n.width + sc(250), sc(440)), height: n.height + sc(Self.musicPeekExtra))
             }
-            return CGSize(width: max(n.width + 250, 440), height: n.height + 52)
+            return CGSize(width: max(n.width + sc(250), sc(440)), height: n.height + sc(52))
         case .open:
             // Notch ảo trên màn ngoài thấp hơn notch MacBook: tính như notch 32 điểm để các ô bên trong
             // không bị ép thấp đi trên màn ngoài.
@@ -163,7 +164,7 @@ final class NotchViewModel: ObservableObject {
                     height += Self.musicSectionHeight
                 }
             }
-            return CGSize(width: max(n.width + 510, 700), height: height)
+            return CGSize(width: max(n.width + sc(510), sc(700)), height: sc(height))
         }
     }
 
@@ -186,19 +187,28 @@ final class NotchViewModel: ObservableObject {
     static let hudTwoRowExtra: CGFloat = 50
 
     func topRadius(for state: NotchState) -> CGFloat {
+        let radius: CGFloat
         switch state {
-        case .closed: return 6
-        case .peek: return hud == nil ? 14 : 10
-        case .open: return 14
+        case .closed: radius = 6
+        case .peek: radius = hud == nil ? 14 : 10
+        case .open: radius = 14
         }
+        return radiusScaled(radius, state)
     }
 
     func bottomRadius(for state: NotchState) -> CGFloat {
+        let radius: CGFloat
         switch state {
-        case .closed: return 10
-        case .peek: return hud == nil ? 22 : 16
-        case .open: return 34
+        case .closed: radius = 10
+        case .peek: radius = hud == nil ? 22 : 16
+        case .open: radius = 34
         }
+        return radiusScaled(radius, state)
+    }
+
+    /// Bo góc to theo Kích cỡ, trừ lúc thu gọn trên notch thật (phải khớp đúng góc notch của máy).
+    private func radiusScaled(_ radius: CGFloat, _ state: NotchState) -> CGFloat {
+        state == .closed && geometry.hasNotch ? radius : sc(radius)
     }
 
     /// Cửa sổ giữ cố định ở kích thước lớn nhất (cộng chỗ cho hiệu ứng lò xo vượt đà),
@@ -209,11 +219,12 @@ final class NotchViewModel: ObservableObject {
         // Cửa sổ cố định theo trường hợp cao nhất (tab nào, có nhạc hay không), để không phải đổi kích thước.
         let tallest = max(Self.openBaseHeight + Self.settingsExtra,
                           Self.openBaseHeight - Self.mainTileTrim + Self.musicSectionHeight)
-        return CGSize(width: width + topRadius(for: .open) * 2 + 60,
+        return CGSize(width: width + 14 * 2 + 60,
                       height: max(n.height, Self.minOpenNotch) + tallest + 30)
     }
 
     /// Vùng nhận chuột của island ở trạng thái đang có, theo toạ độ màn hình.
+    /// bodySize đã tính theo Kích cỡ nên vùng này to theo luôn.
     func hotZone(for state: NotchState) -> CGRect {
         let size = bodySize(for: state)
         let pad: CGFloat = state == .closed ? 2 : 6
