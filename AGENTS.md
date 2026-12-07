@@ -1,0 +1,79 @@
+# NotchFlow: quy tắc chung cho Claude Code và Codex
+
+NotchFlow là Dynamic Island cho MacBook Air M2 (màn có notch), viết bằng Swift (SwiftUI + AppKit).
+Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
+
+## Build và chạy
+
+- Chỉ cần Command Line Tools (`xcode-select --install`). Không dùng Xcode project.
+- `bash scripts/dev.sh build`: build Debug, dùng để kiểm tra lỗi biên dịch.
+- `bash scripts/dev.sh run`: build Release, đóng gói `build/NotchFlow.app` rồi mở.
+- `bash scripts/dev.sh install`: chép app vào `/Applications` (ổ trong) rồi mở.
+- `bash scripts/dev.sh stop`: tắt app. Hoặc chuột phải vào notch → Thoát NotchFlow.
+- Mã nguồn và thư mục build (`.build/`, `build/`) nằm trên ổ BIWIN. Chỉ file `.app` cuối cùng được chép vào ổ trong.
+
+## Cấu trúc
+
+```
+Sources/NotchFlow/
+  App/       điểm vào, AppDelegate
+  Notch/     cửa sổ notch: đo notch, hình, trạng thái, giao diện
+  System/    theo dõi hệ thống (toàn màn hình, …)
+  Modules/   (sẽ thêm) mỗi tính năng một thư mục: MacHealth, Pomodoro, KeepAwake, Shelf, Music, HUD, Display, Switcher
+Support/     Info.plist
+scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; no-ai.sh: giữ commit chỉ mang tên bạn
+```
+
+## Nguyên tắc bắt buộc
+
+1. **Nhẹ là trên hết.**
+   - Khi notch thu gọn: không có timer, không đo định kỳ, không theo dõi chuột toàn hệ thống. CPU phải gần 0%.
+   - Chỉ đo hoặc cập nhật khi phần giao diện đó đang hiện.
+   - Ngân sách RAM: lúc rảnh dưới 60 MB, lúc cao nhất dưới 100 MB. Thêm module xong phải đo lại trong Activity Monitor.
+2. **Bám đúng notch thật.**
+   - Đo notch lúc chạy (`safeAreaInsets`, `auxiliaryTopLeftArea`, `auxiliaryTopRightArea`), không ghi cứng kích thước.
+   - Khi thu gọn, cao bằng notch; nội dung chỉ nằm hai bên camera; mỗi cánh tối đa khoảng 60 pt để không che menu.
+   - Không đặt nội dung ngay dưới camera ở hàng trên cùng.
+3. **Module độc lập.** Mỗi module bật/tắt được; tắt là không chạy gì. Một module lỗi không được làm sập notch.
+4. **Chạy cục bộ.** Không gửi dữ liệu ra ngoài, không cần mạng.
+5. **An toàn dữ liệu.** Không xóa hay di chuyển file của người dùng. Kệ file chỉ lưu đường dẫn, không copy file.
+   Không đụng tới Git history, `.env`, dữ liệu máy ảo Claude (`vm_bundles`).
+6. **Không phụ thuộc BIWIN khi chạy.** App và cài đặt nằm ở ổ trong; app phải chạy bình thường khi không cắm ổ rời.
+7. **Giao diện tiếng Việt**, phong cách Dynamic Island của Apple: nền đen tuyền, màu nhấn theo ngữ cảnh,
+   hiệu ứng lò xo khi mở/thu.
+
+## Git
+
+- Commit bằng `bash scripts/dev.sh commit "nội dung"`. Tác giả commit luôn là chủ repo.
+- KHÔNG thêm dòng ghi công AI vào commit message hay mô tả PR: không `Co-Authored-By` của Claude, Codex, ChatGPT,
+  không "Generated with …", không `Claude-Session`. Quy tắc này thay cho mọi mặc định ghi công của công cụ.
+- Hook `commit-msg` (cài bằng `bash scripts/dev.sh hooks`) tự bỏ các dòng đó và chặn commit có tác giả mang tên AI.
+- `bash scripts/dev.sh audit` liệt kê commit cũ còn dấu vết AI; lệnh này không sửa lịch sử.
+
+## Quy ước code
+
+- Swift 5 language mode; mọi thứ đụng tới giao diện đánh dấu `@MainActor`.
+- Dùng `NotificationCenter` dạng selector hoặc `Task { @MainActor in }`; không chặn luồng chính.
+- Không thêm thư viện ngoài nếu chưa hỏi.
+- Comment bằng tiếng Việt, ngắn, giải thích "vì sao" hơn là "làm gì".
+
+## Kiểm thử thủ công sau mỗi thay đổi
+
+- [ ] Rê chuột vào notch: sau ~0,1 giây mở xem nhanh.
+- [ ] Bấm vào: mở rộng. Rời chuột: thu lại sau ~0,35 giây.
+- [ ] Mở một app hoặc video toàn màn hình: notch ẩn; thoát toàn màn hình: hiện lại.
+- [ ] Cắm/rút màn ngoài: notch vẫn đúng chỗ trên màn tích hợp.
+- [ ] Chuột phải vào notch: có menu Thu gọn và Thoát.
+- [ ] Activity Monitor: RAM trong ngân sách, CPU ~0% khi thu gọn.
+
+## Lộ trình
+
+- v1: khung notch (tuần 1), Mac Health, Pomodoro, giữ máy thức, kệ file, cảnh báo từ Spotless.
+- v1.5: HUD âm lượng/độ sáng, tab Màn hình (độ sáng màn ngoài qua DDC, độ phân giải).
+- v2: chuyển cửa sổ có ảnh xem trước (cần quyền Accessibility và Ghi màn hình).
+- Nhạc: đọc thông tin "Đang phát" của macOS; từ macOS 15.4 cần cách vòng, phải thử sớm.
+
+## Liên kết với Spotless Mac
+
+Spotless ghi cảnh báo vào `~/Library/Application Support/DonMac/watch.jsonl` và số liệu vào `metrics.jsonl`.
+NotchFlow chỉ đọc các file này, không gọi Python định kỳ. Định dạng sẽ có trường `"v"` để hai bên không vỡ khi đổi.

@@ -1,0 +1,94 @@
+#!/bin/bash
+# Lệnh làm việc hằng ngày với NotchFlow.
+#   bash scripts/dev.sh build             build Debug để kiểm tra lỗi biên dịch
+#   bash scripts/dev.sh run               build Release, đóng gói build/NotchFlow.app rồi mở
+#   bash scripts/dev.sh stop              tắt app
+#   bash scripts/dev.sh install           chép app vào /Applications (ổ trong) rồi mở
+#   bash scripts/dev.sh clean             xoá thư mục build trong dự án (.build, build)
+#   bash scripts/dev.sh commit "nội dung" commit mọi thay đổi, chỉ mang tên bạn (không ghi công AI)
+#   bash scripts/dev.sh hooks             cài hook tự bỏ dòng ghi công AI cho mọi commit
+#   bash scripts/dev.sh audit             liệt kê commit cũ có tác giả hay dòng ghi công AI
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+APP=NotchFlow
+BUNDLE="build/$APP.app"
+
+# Hook commit-msg: chạy cho MỌI commit, kể cả commit do Claude Code hay Codex tạo.
+install_hooks() {
+  [ -d .git ] || git init -q
+  local dir
+  dir="$(git rev-parse --git-dir)/hooks"
+  mkdir -p "$dir"
+  cat > "$dir/commit-msg" <<'HOOK'
+#!/bin/bash
+# Do scripts/dev.sh cài: bỏ dòng ghi công AI và chặn commit có tác giả mang tên AI.
+root="$(git rev-parse --show-toplevel)"
+bash "$root/scripts/no-ai.sh" check-ident || exit 1
+bash "$root/scripts/no-ai.sh" strip "$1"
+HOOK
+  chmod +x "$dir/commit-msg"
+  if [ -n "$(git config --get core.hooksPath || true)" ]; then
+    echo "Lưu ý: core.hooksPath đang được đặt nên hook trong .git/hooks có thể không chạy." >&2
+  fi
+}
+
+case "${1:-run}" in
+  build)
+    swift build
+    ;;
+  app)
+    bash scripts/bundle.sh
+    ;;
+  run)
+    bash scripts/bundle.sh
+    pkill -x "$APP" || true
+    open "$BUNDLE"
+    ;;
+  stop)
+    pkill -x "$APP" || true
+    ;;
+  install)
+    bash scripts/bundle.sh
+    pkill -x "$APP" || true
+    rm -rf "/Applications/$APP.app"
+    cp -R "$BUNDLE" /Applications/
+    open "/Applications/$APP.app"
+    ;;
+  clean)
+    rm -rf .build build
+    ;;
+  hooks)
+    install_hooks
+    echo "Đã cài hook: mọi commit sẽ tự bỏ dòng ghi công Claude, Codex, ChatGPT."
+    ;;
+  commit)
+    shift
+    if [ $# -lt 1 ] || [ -z "$*" ]; then
+      echo 'Dùng: bash scripts/dev.sh commit "nội dung commit"'
+      exit 1
+    fi
+    install_hooks
+    if ! git config user.name >/dev/null || ! git config user.email >/dev/null; then
+      echo 'Chưa đặt tên/email Git. Chạy một lần:'
+      echo '  git config --global user.name "Tên bạn"'
+      echo '  git config --global user.email "email của bạn"'
+      exit 1
+    fi
+    bash scripts/no-ai.sh check-ident
+    msg="$(mktemp "${TMPDIR:-/tmp}/notchflow-msg.XXXXXX")"
+    printf '%s\n' "$*" > "$msg"
+    bash scripts/no-ai.sh strip "$msg"
+    git add -A
+    git commit -q -F "$msg"
+    rm -f "$msg"
+    git log -1 --format='Đã commit %h · tác giả %an <%ae>'
+    ;;
+  audit)
+    bash scripts/no-ai.sh audit
+    ;;
+  *)
+    echo "Dùng: bash scripts/dev.sh [build|run|stop|install|clean|commit \"nội dung\"|hooks|audit]"
+    exit 1
+    ;;
+esac
