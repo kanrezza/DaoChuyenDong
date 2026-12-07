@@ -18,7 +18,11 @@ struct SettingsView: View {
                 SettingToggleRow(icon: "rectangle.on.rectangle", tint: Color(red: 0.55, green: 0.42, blue: 1),
                                  title: "⌥Tab chuyển cửa sổ", isOn: $settings.switcherEnabled)
                 SettingToggleRow(icon: "bolt.fill", tint: .green,
-                                 title: "Cắm sạc & tai nghe", isOn: $settings.deviceAlertsEnabled)
+                                 title: "Pin & tai nghe", isOn: $settings.deviceAlertsEnabled)
+                    .help("Cắm sạc, pin yếu 20% / 10%, kết nối tai nghe Bluetooth")
+                SettingToggleRow(icon: "arrow.down.circle.fill", tint: .blue,
+                                 title: "Tải xong file", isOn: $settings.downloadsEnabled)
+                    .help("Báo khi file trong thư mục Tải về vừa tải xong")
                 SettingToggleRow(icon: "bell.fill", tint: .orange,
                                  title: "Cảnh báo từ Spotless", isOn: $settings.spotlessEnabled)
             }

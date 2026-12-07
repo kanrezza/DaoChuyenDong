@@ -14,8 +14,10 @@ final class AppSettings: ObservableObject {
     @Published var switcherEnabled: Bool { didSet { save(switcherEnabled, Key.switcher) } }
     /// Cảnh báo từ Spotless (watch.jsonl).
     @Published var spotlessEnabled: Bool { didSet { save(spotlessEnabled, Key.spotless) } }
-    /// Thông báo cắm sạc và tai nghe Bluetooth ở hai cánh notch.
+    /// Thông báo cắm sạc, pin yếu và tai nghe Bluetooth ở hai cánh notch.
     @Published var deviceAlertsEnabled: Bool { didSet { save(deviceAlertsEnabled, Key.devices) } }
+    /// Thông báo file vừa tải xong trong ~/Downloads.
+    @Published var downloadsEnabled: Bool { didSet { save(downloadsEnabled, Key.downloads) } }
     /// Pomodoro: phút tập trung / nghỉ ngắn.
     @Published var focusMinutes: Int { didSet { save(focusMinutes, Key.focus) } }
     @Published var breakMinutes: Int { didSet { save(breakMinutes, Key.breakTime) } }
@@ -29,6 +31,7 @@ final class AppSettings: ObservableObject {
         static let switcher = "settings.switcher"
         static let spotless = "settings.spotless"
         static let devices = "settings.deviceAlerts"
+        static let downloads = "settings.downloads"
         static let focus = "settings.focusMinutes"
         static let breakTime = "settings.breakMinutes"
     }
@@ -40,6 +43,7 @@ final class AppSettings: ObservableObject {
         switcherEnabled = defaults.object(forKey: Key.switcher) as? Bool ?? true
         spotlessEnabled = defaults.object(forKey: Key.spotless) as? Bool ?? true
         deviceAlertsEnabled = defaults.object(forKey: Key.devices) as? Bool ?? true
+        downloadsEnabled = defaults.object(forKey: Key.downloads) as? Bool ?? true
         focusMinutes = defaults.object(forKey: Key.focus) as? Int ?? 25
         breakMinutes = defaults.object(forKey: Key.breakTime) as? Int ?? 5
     }

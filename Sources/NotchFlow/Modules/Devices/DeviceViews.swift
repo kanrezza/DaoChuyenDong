@@ -36,6 +36,14 @@ struct ActivityWings: View {
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
+        case .lowBattery:
+            Image(systemName: "battery.25")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Color.red)
+            Text("Pin yếu")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
         case let .headphones(name, icon, _):
             Image(systemName: icon)
                 .font(.system(size: 12, weight: .semibold))
@@ -56,6 +64,12 @@ struct ActivityWings: View {
                 .monospacedDigit()
                 .foregroundStyle(Color.green)
             BatteryGlyph(percent: percent, tint: .green)
+        case let .lowBattery(percent):
+            Text("\(percent)%")
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.red)
+            BatteryGlyph(percent: percent, tint: .red)
         case let .headphones(_, _, battery):
             if let value = battery?.display {
                 let tint: Color = value <= 20 ? .red : .green

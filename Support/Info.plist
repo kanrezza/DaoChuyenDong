@@ -26,5 +26,7 @@
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>NotchFlow hiện tên và pin tai nghe Bluetooth trên notch khi bạn kết nối. Mọi thứ xử lý trong máy.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>NotchFlow báo trên notch khi một file trong thư mục Tải về vừa tải xong. NotchFlow chỉ xem tên file, không đọc nội dung.</string>
 </dict>
 </plist>

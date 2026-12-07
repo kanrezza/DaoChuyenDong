@@ -37,8 +37,9 @@ Sources/NotchFlow/
     Music/      "Đang phát": bìa đĩa + sóng nhạc ở hai cánh, nút điều khiển khi rê chuột, mục Đang phát ở tab Chính
     Settings/   trang Cài đặt (nút ⚙︎): bật/tắt Nhạc, HUD phím, ⌥Tab, cắm sạc & tai nghe, cảnh báo Spotless;
                 mở cùng macOS; Pomodoro
-    Devices/    cắm sạc (IOPS notification) và tai nghe Bluetooth (IOBluetooth connect notification, pin qua
-                thuộc tính riêng có kiểm tra trước): hai cánh dài ra 2,5–3,5 giây rồi thu
+    Devices/    cắm sạc + pin yếu 20%/10% (IOPS notification) và tai nghe Bluetooth (IOBluetooth connect
+                notification, pin qua thuộc tính riêng có kiểm tra trước): hai cánh dài ra 2,5–3,5 giây rồi thu;
+                tải xong file (DispatchSource trên ~/Downloads, chỉ xem tên): thông báo kéo file ra được
 Sources/NotchFlowMedia/
              thư viện ObjC để /usr/bin/perl nạp (app không liên kết): đọc MediaRemote, in JSON ra stdout,
              nhận lệnh qua stdin. Từ macOS 15.4 chỉ tiến trình của Apple đọc được MediaRemote, nên phải đi đường này.
@@ -108,6 +109,9 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 - [ ] Thoát NotchFlow: tiến trình perl của phần Nhạc cũng tự thoát (`pgrep -fl notchflow_media`).
 - [ ] Cắm sạc: hai cánh hiện "⚡ Đang sạc · 91%" ~2,5 giây rồi thu; rút sạc thì không hiện gì.
 - [ ] Kết nối AirPods: hiện tên + % pin (tai yếu hơn) ~3,5 giây; chuột/bàn phím Bluetooth thì không hiện.
+- [ ] Pin tụt qua 20% rồi 10% khi chạy pin: mỗi ngưỡng báo đỏ một lần; cắm sạc rồi rút thì tính lại từ đầu.
+- [ ] Tải file bằng Brave/Safari: xong thì notch báo tên + dung lượng; kéo biểu tượng vào app khác được;
+      "Mở" mở file, nút thư mục hiện trong Finder; file .crdownload/.download đang tải thì không báo.
 - [ ] Cài đặt: tắt Nhạc thì hai cánh nhạc biến mất và perl thoát; tắt HUD thì macOS hiện HUD của nó;
       tắt ⌥Tab thì ⌥Tab trả về cho macOS; bật lại đều chạy ngay, không cần mở lại app.
 

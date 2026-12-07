@@ -39,6 +39,8 @@ enum OpenTab: CaseIterable {
 
 enum BannerAction: Equatable {
     case openSpotless
+    /// File vừa tải xong: bấm vào thông báo thì hiện file trong Finder.
+    case revealFile(URL)
 }
 
 /// Thông báo ngắn hiện trên notch vài giây (hết giờ Pomodoro, pin yếu, cảnh báo từ Spotless).
@@ -49,6 +51,8 @@ struct NotchBanner: Equatable {
     let subtitle: String
     /// Bấm vào thông báo thì làm gì; nil: mở rộng notch.
     var action: BannerAction? = nil
+    /// Có file đi kèm (tải xong): hiện biểu tượng file kéo ra được, nút Mở / Finder.
+    var file: URL? = nil
 }
 
 @MainActor
@@ -131,6 +135,10 @@ final class NotchViewModel: ObservableObject {
             return CGSize(width: max(n.width + 250, 440), height: n.height + 52)
         case .open:
             var height = n.height + Self.openBaseHeight
+            if tab == .settings {
+                // Trang Cài đặt có nhiều dòng bật/tắt hơn: cao hơn một chút.
+                height += Self.settingsExtra
+            }
             if tab == .main {
                 // Hàng ô ở tab Chính gọn hơn các tab khác; có nhạc thì thêm mục Đang phát.
                 height -= Self.mainTileTrim
@@ -146,6 +154,8 @@ final class NotchViewModel: ObservableObject {
     static let openBaseHeight: CGFloat = 196
     /// Tab Chính thấp hơn chừng này: hàng ô còn khoảng 120 điểm thay vì 160.
     static let mainTileTrim: CGFloat = 40
+    /// Trang Cài đặt cao hơn chừng này (6 dòng bật/tắt).
+    static let settingsExtra: CGFloat = 24
 
     /// Phần nhô xuống khi rê chuột lúc đang có nhạc.
     static let musicPeekExtra: CGFloat = 54
@@ -178,7 +188,8 @@ final class NotchViewModel: ObservableObject {
         let n = geometry.notchSize
         let width = max(n.width + 510, 700)
         // Cửa sổ cố định theo trường hợp cao nhất (tab nào, có nhạc hay không), để không phải đổi kích thước.
-        let tallest = max(Self.openBaseHeight, Self.openBaseHeight - Self.mainTileTrim + Self.musicSectionHeight)
+        let tallest = max(Self.openBaseHeight + Self.settingsExtra,
+                          Self.openBaseHeight - Self.mainTileTrim + Self.musicSectionHeight)
         return CGSize(width: width + topRadius(for: .open) * 2 + 60,
                       height: n.height + tallest + 30)
     }
@@ -284,7 +295,6 @@ final class NotchViewModel: ObservableObject {
 
     // MARK: - HUD
 
-    /// Hiện thanh âm lượng / độ sáng dưới notch; tự thu lại sau 1,4 giây.
     /// Cắm sạc / tai nghe: hai cánh dài ra, hiện vài giây rồi thu lại.
     /// Đang rê chuột hay mở notch thì thôi, không chen vào.
     func showActivity(_ activity: IslandActivity) {
@@ -311,6 +321,7 @@ final class NotchViewModel: ObservableObject {
         }
     }
 
+    /// Hiện thanh âm lượng / độ sáng dưới notch; tự thu lại sau 1,4 giây.
     func showHUD(_ info: HUDInfo) {
         // Đang hiện thông báo/chỉ số mà chuyển sang HUD (hoặc đổi số hàng) thì co giãn mềm, không giật.
         if state == .peek, hud?.rowCount != info.rowCount {
@@ -366,6 +377,36 @@ final class NotchViewModel: ObservableObject {
             if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "local.donmac.app") {
                 NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
             }
+        case let .revealFile(url):
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        }
+    }
+
+    // MARK: - Tải xong file, pin yếu
+
+    /// File vừa tải xong trong ~/Downloads: thông báo có tên file, dung lượng; kéo biểu tượng ra app khác được.
+    func showDownloadFinished(_ url: URL, others: Int) {
+        var subtitle = "Đã tải xong"
+        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+            subtitle += " · " + ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
+        }
+        if others > 0 {
+            subtitle += " · và \(others) file khác"
+        }
+        showBanner(NotchBanner(icon: "arrow.down.circle.fill", tint: .blue,
+                               title: url.lastPathComponent, subtitle: subtitle,
+                               action: .revealFile(url), file: url),
+                   duration: 5)
+    }
+
+    /// Pin yếu: notch đang thu gọn thì hai cánh đỏ; đang rê chuột / mở thì dùng thông báo để không bị bỏ lỡ.
+    func showLowBattery(percent: Int) {
+        if state == .closed {
+            showActivity(.lowBattery(percent: percent))
+        } else {
+            showBanner(NotchBanner(icon: "battery.25", tint: .red,
+                                   title: "Pin yếu: còn \(percent)%",
+                                   subtitle: "Cắm sạc sớm để không bị tắt máy"))
         }
     }
 

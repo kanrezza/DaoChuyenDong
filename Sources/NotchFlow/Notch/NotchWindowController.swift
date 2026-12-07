@@ -15,6 +15,7 @@ final class NotchWindowController: NSObject {
     private let mediaKeys = MediaKeyTap()
     private let power = PowerWatcher()
     private let bluetooth = BluetoothWatcher()
+    private let downloads = DownloadsWatcher()
     private var monitors: [Any] = []
     private var mouseInside = false
     private var subscriptions = Set<AnyCancellable>()
@@ -101,6 +102,9 @@ final class NotchWindowController: NSObject {
         power.onPluggedIn = { [weak self] reading in
             self?.model.showActivity(.charging(percent: reading.percent, isCharging: reading.charging))
         }
+        power.onLowBattery = { [weak self] reading in
+            self?.model.showLowBattery(percent: reading.percent)
+        }
         bluetooth.onConnect = { [weak self] name, icon, battery in
             self?.model.showActivity(.headphones(name: name, icon: icon, battery: battery))
         }
@@ -116,6 +120,14 @@ final class NotchWindowController: NSObject {
                 self.power.stop()
                 self.bluetooth.stop()
             }
+        }.store(in: &subscriptions)
+
+        // Tải xong file: chỉ thức dậy khi thư mục Tải về có file thêm hoặc đổi tên.
+        downloads.onFinished = { [weak self] url, others in
+            self?.model.showDownloadFinished(url, others: others)
+        }
+        settings.$downloadsEnabled.removeDuplicates().sink { [weak self] enabled in
+            if enabled { self?.downloads.start() } else { self?.downloads.stop() }
         }.store(in: &subscriptions)
     }
 

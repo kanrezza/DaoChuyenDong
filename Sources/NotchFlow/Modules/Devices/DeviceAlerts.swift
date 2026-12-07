@@ -5,12 +5,13 @@ import IOKit.ps
 /// Thông báo ngắn ở hai cánh notch khi cắm sạc hoặc kết nối tai nghe, như Dynamic Island trên iPhone.
 enum IslandActivity: Equatable {
     case charging(percent: Int, isCharging: Bool)
+    case lowBattery(percent: Int)
     case headphones(name: String, icon: String, battery: HeadphoneBattery?)
 
     /// Mỗi cánh rộng bao nhiêu (rộng hơn cánh Pomodoro/nhạc vì có chữ).
     var wingWidth: CGFloat {
         switch self {
-        case .charging: return 80
+        case .charging, .lowBattery: return 80
         case .headphones: return 108
         }
     }
@@ -19,7 +20,7 @@ enum IslandActivity: Equatable {
     var duration: Double {
         switch self {
         case .charging: return 2.5
-        case .headphones: return 3.5
+        case .lowBattery, .headphones: return 3.5
         }
     }
 }
@@ -42,13 +43,25 @@ struct HeadphoneBattery: Equatable {
 @MainActor
 final class PowerWatcher {
     var onPluggedIn: ((BatteryReading) -> Void)?
+    /// Pin vừa xuống tới 20% hoặc 10% mà chưa cắm sạc.
+    var onLowBattery: ((BatteryReading) -> Void)?
+
+    /// Ngưỡng báo pin yếu, từ thấp lên cao.
+    private static let lowThresholds = [10, 20]
 
     private var source: CFRunLoopSource?
     private var wasPluggedIn: Bool?
+    /// Ngưỡng đã báo trong lần chạy pin này (cắm sạc thì xoá), để mỗi ngưỡng chỉ báo một lần.
+    private var warned: Set<Int> = []
 
     func start() {
         guard source == nil else { return }
-        wasPluggedIn = MacHealthSampler.battery()?.pluggedIn
+        let reading = MacHealthSampler.battery()
+        wasPluggedIn = reading?.pluggedIn
+        // Mở app lúc pin đã dưới ngưỡng: coi như đã báo, chỉ báo khi xuống ngưỡng tiếp theo.
+        if let reading, !reading.pluggedIn {
+            warned = Set(Self.lowThresholds.filter { reading.percent <= $0 })
+        }
         let context = Unmanaged.passUnretained(self).toOpaque()
         guard let loopSource = IOPSNotificationCreateRunLoopSource({ context in
             guard let context else { return }
@@ -70,14 +83,24 @@ final class PowerWatcher {
         }
         source = nil
         wasPluggedIn = nil
+        warned = []
     }
 
     private func powerChanged() {
         guard source != nil, let reading = MacHealthSampler.battery() else { return }
         defer { wasPluggedIn = reading.pluggedIn }
-        // Chỉ báo lúc vừa cắm (chưa cắm → cắm), không báo mỗi lần % pin nhích.
-        if reading.pluggedIn, wasPluggedIn == false {
-            onPluggedIn?(reading)
+        if reading.pluggedIn {
+            warned.removeAll()
+            // Chỉ báo lúc vừa cắm (chưa cắm → cắm), không báo mỗi lần % pin nhích.
+            if wasPluggedIn == false {
+                onPluggedIn?(reading)
+            }
+            return
+        }
+        // Chạy pin: vừa chạm ngưỡng nào chưa báo thì báo một lần (tụt thẳng từ 25% xuống 9% cũng chỉ báo một lần).
+        if Self.lowThresholds.contains(where: { reading.percent <= $0 && !warned.contains($0) }) {
+            warned.formUnion(Self.lowThresholds.filter { reading.percent <= $0 })
+            onLowBattery?(reading)
         }
     }
 }

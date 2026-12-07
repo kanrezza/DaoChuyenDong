@@ -108,7 +108,7 @@ struct NotchContent: View {
                 } else {
                     Group {
                         if let banner = model.banner {
-                            BannerRow(banner: banner)
+                            BannerRow(banner: banner, onDragStart: { model.beginDragOut() })
                         } else if music.track != nil {
                             MusicPeekRow(music: music)
                                 .padding(.top, 2)
@@ -187,8 +187,18 @@ struct CompactWings: View {
 
 struct BannerRow: View {
     let banner: NotchBanner
+    /// Bắt đầu kéo file ra khỏi notch (giữ notch mở trong lúc kéo).
+    var onDragStart: () -> Void = {}
 
     var body: some View {
+        if let file = banner.file {
+            FileBannerRow(banner: banner, file: file, onDragStart: onDragStart)
+        } else {
+            plainRow
+        }
+    }
+
+    private var plainRow: some View {
         HStack(spacing: 10) {
             Image(systemName: banner.icon)
                 .font(.system(size: 14, weight: .bold))
@@ -210,6 +220,55 @@ struct BannerRow: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
+        }
+        .frame(height: 40)
+    }
+}
+
+/// Thông báo tải xong: biểu tượng thật của file (kéo thẳng vào app khác được), tên, dung lượng,
+/// nút Mở và nút hiện trong Finder. Bấm vào phần còn lại cũng là hiện trong Finder.
+struct FileBannerRow: View {
+    let banner: NotchBanner
+    let file: URL
+    let onDragStart: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: file.path))
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 34, height: 34)
+                .onDrag {
+                    onDragStart()
+                    return NSItemProvider(contentsOf: file) ?? NSItemProvider()
+                }
+                .help("Kéo vào app khác")
+            VStack(alignment: .leading, spacing: 1) {
+                Text(banner.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .truncationMode(.middle)
+                Text(banner.subtitle)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Color(white: 0.55))
+            }
+            .lineLimit(1)
+            Spacer(minLength: 6)
+            TilePrimaryButton(title: "Mở", fill: Color(white: 0.2), foreground: .white) {
+                NSWorkspace.shared.open(file)
+            }
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([file])
+            } label: {
+                Image(systemName: "folder")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(Color(white: 0.2)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressableButtonStyle())
+            .help("Hiện trong Finder")
         }
         .frame(height: 40)
     }
