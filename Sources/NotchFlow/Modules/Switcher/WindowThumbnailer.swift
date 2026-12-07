@@ -25,7 +25,8 @@ final class WindowThumbnailer {
                  fitting size: CGSize,
                  onImage: @escaping (CGWindowID, CGImage) -> Void) async {
         guard #available(macOS 14.0, *), Permissions.screenRecording else { return }
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) else {
+        // Lấy cả cửa sổ không trên màn hình (ở Space khác, sau app toàn màn hình).
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) else {
             return
         }
         var byID: [CGWindowID: SCWindow] = [:]
@@ -34,7 +35,9 @@ final class WindowThumbnailer {
         }
         for id in ids {
             if Task.isCancelled { return }
-            guard let window = byID[id] else { continue }
+            // Cửa sổ không trên màn hình (Space khác, sau app toàn màn hình): ScreenCaptureKit có thể trả ảnh
+            // trống hoặc chụp nhầm thứ đang hiện ở chỗ đó, nên để cách chụp riêng lo (có kiểm tra ảnh trống).
+            guard let window = byID[id], window.isOnScreen else { continue }
             let frame = window.frame
             guard frame.width > 1, frame.height > 1 else { continue }
             // Ảnh gấp đôi kích thước ô cho nét trên màn Retina, không lớn hơn thế.

@@ -75,20 +75,26 @@ enum PrivateCapture {
         context.interpolationQuality = .high
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
 
-        // Kiểm tra nhanh kênh alpha (lấy mẫu 1/4 số điểm ảnh): toàn 0 nghĩa là ảnh trống.
+        // Kiểm tra nhanh (lấy mẫu 1/4 số điểm ảnh): trong suốt hết, hoặc chỉ một màu trơn (đen/xám)
+        // nghĩa là hệ thống không còn giữ nội dung thật (hay gặp với cửa sổ ở Space toàn màn hình khác).
+        // Khi đó trả nil để giữ ảnh cũ đã chụp lúc cửa sổ còn hiện, thay vì hiện một khối trống.
         if let data = context.data {
             let count = context.bytesPerRow * height
             let bytes = data.bindMemory(to: UInt8.self, capacity: count)
-            var hasContent = false
-            var index = 3
-            while index < count {
-                if bytes[index] != 0 {
-                    hasContent = true
-                    break
+            var opaque = 0
+            var darkest = Int.max
+            var brightest = Int.min
+            var index = 0
+            while index + 3 < count {
+                if bytes[index + 3] != 0 {
+                    opaque += 1
+                    let sum = Int(bytes[index]) + Int(bytes[index + 1]) + Int(bytes[index + 2])
+                    darkest = min(darkest, sum)
+                    brightest = max(brightest, sum)
                 }
                 index += 16
             }
-            if !hasContent {
+            if opaque == 0 || brightest - darkest < 24 {
                 return nil
             }
         }

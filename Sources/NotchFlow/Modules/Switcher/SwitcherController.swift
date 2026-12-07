@@ -233,10 +233,6 @@ final class SwitcherController: NSObject {
                 ordered.insert(first, at: 0)
             }
         }
-        // Cửa sổ đã thu nhỏ xuống Dock: chỉ chụp cái chưa có ảnh (nội dung của chúng không đổi).
-        let minimized = model.items
-            .filter { $0.isMinimized && model.thumbnails[$0.id] == nil }
-            .map(\.id)
         let size = CGSize(width: SwitcherLayout.cardWidth - 24, height: SwitcherLayout.thumbHeight - 8)
         captureTask = Task { @MainActor [weak self] in
             guard let thumbnailer = self?.thumbnailer else { return }
@@ -245,7 +241,13 @@ final class SwitcherController: NSObject {
                 self.model.thumbnails[id] = image
             }
             await thumbnailer.capture(ids: ordered, fitting: size, onImage: show)
-            await thumbnailer.captureMinimized(ids: minimized, fitting: size, onImage: show)
+            // Chụp bằng cách riêng: cửa sổ đã thu nhỏ chưa có ảnh (nội dung không đổi), và mọi cửa sổ ở Space khác
+            // (thử lấy ảnh mới; hệ thống trả ảnh trống thì giữ ảnh đã chụp lần cuối lúc cửa sổ còn hiện).
+            guard let self, self.isOpen else { return }
+            let remaining = self.model.items
+                .filter { ($0.isMinimized && self.model.thumbnails[$0.id] == nil) || $0.onOtherSpace }
+                .map(\.id)
+            await thumbnailer.captureMinimized(ids: remaining, fitting: size, onImage: show)
         }
     }
 
