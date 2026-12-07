@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Quản lý cửa sổ notch.
@@ -14,6 +15,7 @@ final class NotchWindowController: NSObject {
     private let mediaKeys = MediaKeyTap()
     private var monitors: [Any] = []
     private var mouseInside = false
+    private var subscriptions = Set<AnyCancellable>()
 
     init(screen: NSScreen) {
         let model = NotchViewModel(geometry: NotchGeometry(screen: screen))
@@ -22,7 +24,8 @@ final class NotchWindowController: NSObject {
         self.panel = NotchPanel.make(frame: frame)
         self.hosting = FirstMouseHostingView(rootView: NotchView(model: model,
                                                                  pomodoro: model.pomodoro,
-                                                                 keepAwake: model.keepAwake))
+                                                                 keepAwake: model.keepAwake,
+                                                                 music: model.music))
         super.init()
 
         // Không để SwiftUI tự đổi kích thước cửa sổ.
@@ -47,6 +50,7 @@ final class NotchWindowController: NSObject {
     /// Trả màu màn ngoài về như cũ nếu đang làm tối bằng phần mềm.
     func stop() {
         model.display.restoreSoftwareDimming()
+        model.music.stop()
     }
 
     func start() {
@@ -68,22 +72,34 @@ final class NotchWindowController: NSObject {
         spotless.onEvent = { [weak self] kind, text in
             self?.model.showSpotlessEvent(kind: kind, text: text)
         }
-        spotless.start()
-
         // HUD: bắt phím âm lượng / độ sáng (cần quyền Trợ năng; chưa có thì đợi người dùng cấp).
         mediaKeys.handler = { [weak self] key, isDown, flags in
             self?.handleMediaKey(key, isDown: isDown, flags: flags) ?? false
         }
-        startMediaKeys()
         DistributedNotificationCenter.default().addObserver(self,
                                                             selector: #selector(accessibilityChanged),
                                                             name: NSNotification.Name("com.apple.accessibility.api"),
                                                             object: nil)
+
+        // Bật/tắt từng phần theo Cài đặt. Lần đăng ký đầu nhận giá trị hiện tại nên cũng là lúc khởi động.
+        let settings = AppSettings.shared
+        settings.$spotlessEnabled.removeDuplicates().sink { [weak self] enabled in
+            if enabled { self?.spotless.start() } else { self?.spotless.stop() }
+        }.store(in: &subscriptions)
+        // Nhạc: trợ giúp MediaRemote chạy qua /usr/bin/perl, chỉ thức dậy khi đổi bài/trạng thái.
+        settings.$musicEnabled.removeDuplicates().sink { [weak self] enabled in
+            if enabled { self?.model.music.start() } else { self?.model.music.stop() }
+        }.store(in: &subscriptions)
+        settings.$mediaKeysEnabled.removeDuplicates().sink { [weak self] enabled in
+            if enabled { self?.startMediaKeys(force: true) } else { self?.mediaKeys.stop() }
+        }.store(in: &subscriptions)
     }
 
     // MARK: - Phím âm lượng / độ sáng
 
-    private func startMediaKeys() {
+    /// `force`: gọi từ Cài đặt, lúc giá trị @Published chưa kịp đổi (publisher báo trước khi gán).
+    private func startMediaKeys(force: Bool = false) {
+        guard force || AppSettings.shared.mediaKeysEnabled else { return }
         guard Permissions.accessibility, !mediaKeys.isRunning else { return }
         if mediaKeys.start() {
             NSLog("NotchFlow: đã bắt phím âm lượng / độ sáng")

@@ -9,6 +9,7 @@ struct NotchView: View {
     @ObservedObject var model: NotchViewModel
     @ObservedObject var pomodoro: PomodoroTimer
     @ObservedObject var keepAwake: KeepAwake
+    @ObservedObject var music: NowPlayingMonitor
 
     var body: some View {
         let state = model.state
@@ -16,17 +17,20 @@ struct NotchView: View {
         let shoulder = model.topRadius(for: state)
         let shape = NotchShape(topRadius: shoulder, bottomRadius: model.bottomRadius(for: state))
         let hasWings = model.hasCompactActivity
+        let hasTrack = music.track != nil
         // Màn ngoài không có notch thật: lúc thu gọn mà không có hoạt động thì không vẽ gì cả.
         let visible = state != .closed || model.geometry.hasNotch || hasWings
 
         ZStack(alignment: .top) {
             Color.black
-            NotchContent(state: state, model: model, hasWings: hasWings)
+            NotchContent(state: state, model: model, music: music, hasWings: hasWings)
         }
         .frame(width: size.width + shoulder * 2, height: size.height, alignment: .top)
         .clipShape(shape)
-        // Hai cánh mọc ra / thu vào khi bật hoặc tắt Pomodoro, giữ máy thức.
+        // Hai cánh mọc ra / thu vào khi bật hoặc tắt Pomodoro, giữ máy thức, khi nhạc phát/dừng.
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: hasWings)
+        // Nhạc bắt đầu/kết thúc lúc notch đang mở: co giãn mềm thay vì nhảy kích thước.
+        .animation(.spring(response: 0.36, dampingFraction: 0.86), value: hasTrack)
         .opacity(visible ? 1 : 0)
         .contentShape(shape)
         .onTapGesture { model.tapped() }
@@ -41,6 +45,12 @@ struct NotchView: View {
                 keepAwake.toggle()
             }
             Divider()
+            if LaunchAtLogin.isInstalled {
+                Toggle("Mở cùng macOS", isOn: Binding(
+                    get: { LaunchAtLogin.isEnabled },
+                    set: { LaunchAtLogin.set($0) }
+                ))
+            }
             Button("Thu gọn") { model.forceClose() }
             Button("Thoát NotchFlow") { NSApp.terminate(nil) }
         }
@@ -56,6 +66,7 @@ struct NotchContent: View {
     // Phải quan sát model: nếu chỉ giữ tham chiếu thường, SwiftUI thấy state/hasWings không đổi
     // nên bỏ qua vẽ lại → HUD đứng yên ở số cũ khi bấm phím liên tục.
     @ObservedObject var model: NotchViewModel
+    @ObservedObject var music: NowPlayingMonitor
     let hasWings: Bool
 
     /// Hiện ra: mờ dần vào và hơi phóng từ trên xuống, trễ một chút sau khi khung bắt đầu nở.
@@ -74,7 +85,8 @@ struct NotchContent: View {
         case .closed:
             if hasWings {
                 let closedSize = model.bodySize(for: .closed)
-                CompactWings(pomodoro: model.pomodoro, keepAwake: model.keepAwake, notchSize: notchSize)
+                CompactWings(pomodoro: model.pomodoro, keepAwake: model.keepAwake, music: music,
+                             notchSize: notchSize)
                     .frame(width: closedSize.width, height: closedSize.height)
                     .transition(.opacity)
             } else {
@@ -92,12 +104,15 @@ struct NotchContent: View {
                     Group {
                         if let banner = model.banner {
                             BannerRow(banner: banner)
+                        } else if music.track != nil {
+                            MusicPeekRow(music: music)
+                                .padding(.top, 2)
                         } else {
                             HealthPeekRow(health: model.health)
                         }
                     }
                     .padding(.top, notchSize.height + 4)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 18)
                 }
             }
             .frame(width: peekSize.width, height: peekSize.height, alignment: .top)
@@ -119,26 +134,44 @@ struct NotchContent: View {
 struct CompactWings: View {
     @ObservedObject var pomodoro: PomodoroTimer
     @ObservedObject var keepAwake: KeepAwake
+    @ObservedObject var music: NowPlayingMonitor
     let notchSize: CGSize
 
     var body: some View {
+        let showsMusic = music.showsCompact && music.track != nil
         HStack(spacing: 0) {
-            ZStack(alignment: .leading) {
-                if pomodoro.isActive {
+            // Cánh trái: bìa đĩa (có nhạc), Pomodoro.
+            HStack(spacing: 6) {
+                if showsMusic {
+                    ArtworkView(image: music.artwork, accent: music.accent, size: 20, radius: 5)
+                    if pomodoro.isActive {
+                        // Đang có nhạc thì Pomodoro chỉ còn vòng nhỏ cho đủ chỗ.
+                        TimelineView(.periodic(from: .now, by: 15)) { context in
+                            MiniRing(fraction: pomodoro.progress(at: context.date))
+                        }
+                        .frame(width: 13, height: 13)
+                        .opacity(pomodoro.isPaused ? 0.6 : 1)
+                    }
+                } else if pomodoro.isActive {
                     PomodoroCompact(pomodoro: pomodoro)
-                        .padding(.leading, 8)
                 }
             }
+            .padding(.leading, 8)
             .frame(width: NotchViewModel.wingWidth, alignment: .leading)
             // Vùng camera: để trống.
             Color.clear
                 .frame(width: notchSize.width)
-            ZStack(alignment: .trailing) {
+            // Cánh phải: giữ máy thức, sóng nhạc.
+            HStack(spacing: 7) {
                 if keepAwake.isActive {
                     KeepAwakeCompact()
-                        .padding(.trailing, 10)
+                }
+                if showsMusic {
+                    WaveformView(playing: music.track?.isPlaying == true, color: music.accent)
+                        .frame(width: 16, height: 12)
                 }
             }
+            .padding(.trailing, 10)
             .frame(width: NotchViewModel.wingWidth, alignment: .trailing)
         }
         .frame(height: notchSize.height)
@@ -182,11 +215,13 @@ struct BannerRow: View {
 struct OpenView: View {
     @ObservedObject var model: NotchViewModel
     @ObservedObject var shelf: FileShelf
+    @ObservedObject var music: NowPlayingMonitor
     let notchWidth: CGFloat
 
     init(model: NotchViewModel, notchWidth: CGFloat) {
         _model = ObservedObject(wrappedValue: model)
         _shelf = ObservedObject(wrappedValue: model.shelf)
+        _music = ObservedObject(wrappedValue: model.music)
         self.notchWidth = notchWidth
     }
 
@@ -203,22 +238,38 @@ struct OpenView: View {
                         .lineLimit(1)
                 }
                 .padding(.trailing, 10)
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(Color(white: 0.12)))
+                // Cài đặt: bấm để mở, bấm lần nữa để quay về tab Chính.
+                Button {
+                    model.select(model.tab == .settings ? .main : .settings)
+                } label: {
+                    let active = model.tab == .settings
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(active ? Color.white : Color(white: 0.56))
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color(white: active ? 0.23 : 0.12)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(PressableButtonStyle())
+                .help("Cài đặt NotchFlow")
+                .accessibilityLabel("Cài đặt")
             }
             .frame(height: 28)
 
             switch model.tab {
             case .main:
-                HStack(spacing: 12) {
-                    MachineTile(health: model.health)
-                        .frame(width: 210)
-                    PomodoroTile(pomodoro: model.pomodoro)
-                    BatteryTile(health: model.health)
-                    KeepAwakeTile(keepAwake: model.keepAwake)
+                VStack(spacing: 12) {
+                    if music.track != nil {
+                        NowPlayingSection(music: music)
+                            .transition(.opacity)
+                    }
+                    HStack(spacing: 10) {
+                        MachineTile(health: model.health)
+                            .frame(width: 190)
+                        PomodoroTile(pomodoro: model.pomodoro)
+                        BatteryTile(health: model.health)
+                        KeepAwakeTile(keepAwake: model.keepAwake)
+                    }
                 }
             case .shelf:
                 ShelfView(shelf: shelf, targeted: model.dropTargeted) {
@@ -226,6 +277,8 @@ struct OpenView: View {
                 }
             case .display:
                 ControlsTabView(display: model.display, sound: model.sound)
+            case .settings:
+                SettingsView(settings: AppSettings.shared)
             }
         }
         .foregroundStyle(.white)
@@ -239,7 +292,7 @@ struct TabPills: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(OpenTab.allCases, id: \.self) { tab in
+            ForEach(OpenTab.pills, id: \.self) { tab in
                 let isSelected = tab == selected
                 Button {
                     onSelect(tab)
@@ -286,6 +339,6 @@ extension View {
     func tileBackground() -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(white: 0.11)))
+            .background(RoundedRectangle(cornerRadius: TileStyle.radius, style: .continuous).fill(TileStyle.fill))
     }
 }

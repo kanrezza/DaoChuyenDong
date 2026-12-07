@@ -36,6 +36,18 @@ final class MediaKeyTap {
         return true
     }
 
+    /// Gỡ hẳn event tap: phím âm lượng / độ sáng trở về cho macOS xử lý.
+    func stop() {
+        guard let port else { return }
+        CGEvent.tapEnable(tap: port, enable: false)
+        if let source {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        }
+        CFMachPortInvalidate(port)
+        self.port = nil
+        self.source = nil
+    }
+
     fileprivate func handle(_ event: CGEvent) -> Bool {
         guard let nsEvent = NSEvent(cgEvent: event), nsEvent.subtype.rawValue == 8 else { return false }
         let data = nsEvent.data1

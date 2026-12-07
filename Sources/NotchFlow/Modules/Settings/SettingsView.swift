@@ -1,0 +1,163 @@
+import AppKit
+import SwiftUI
+
+/// Trang Cài đặt trong notch (nút ⚙︎ ở góc phải).
+/// Trái: bật/tắt từng phần, tắt là phần đó dừng hẳn. Phải: mở cùng macOS, Pomodoro, phiên bản, Thoát.
+struct SettingsView: View {
+    @ObservedObject var settings: AppSettings
+    @State private var launchAtLogin = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                SettingsSectionTitle(text: "Tính năng")
+                SettingToggleRow(icon: "music.note", tint: Color(red: 1, green: 0.27, blue: 0.42),
+                                 title: "Nhạc trên notch", isOn: $settings.musicEnabled)
+                SettingToggleRow(icon: "speaker.wave.2.fill", tint: Color(red: 0.39, green: 0.47, blue: 0.62),
+                                 title: "HUD âm lượng & độ sáng", isOn: $settings.mediaKeysEnabled)
+                SettingToggleRow(icon: "rectangle.on.rectangle", tint: Color(red: 0.55, green: 0.42, blue: 1),
+                                 title: "⌥Tab chuyển cửa sổ", isOn: $settings.switcherEnabled)
+                SettingToggleRow(icon: "bell.fill", tint: .orange,
+                                 title: "Cảnh báo từ Spotless", isOn: $settings.spotlessEnabled)
+            }
+            .compactTile()
+
+            VStack(alignment: .leading, spacing: 2) {
+                SettingsSectionTitle(text: "Chung")
+                SettingToggleRow(icon: "power", tint: .green, title: "Mở cùng macOS",
+                                 isOn: Binding(get: { launchAtLogin }, set: { value in
+                                     LaunchAtLogin.set(value)
+                                     launchAtLogin = LaunchAtLogin.isEnabled
+                                 }),
+                                 enabled: LaunchAtLogin.isInstalled)
+                    .help(LaunchAtLogin.isInstalled
+                          ? "Tự mở NotchFlow khi đăng nhập"
+                          : "Cài bằng scripts/dev.sh run (vào /Applications) để bật")
+                pomodoroRow
+                Spacer(minLength: 0)
+                HStack(spacing: 6) {
+                    Text("NotchFlow \(Self.version)")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(Color(white: 0.34))
+                    Spacer(minLength: 6)
+                    TilePrimaryButton(icon: "power", title: "Thoát", fill: Color(white: 0.2), foreground: .white) {
+                        NSApp.terminate(nil)
+                    }
+                }
+                .frame(height: 24)
+            }
+            .compactTile()
+            .frame(width: 300)
+        }
+        .onAppear {
+            launchAtLogin = LaunchAtLogin.isEnabled
+        }
+    }
+
+    /// Pomodoro: phút tập trung và phút nghỉ, chọn bằng menu của macOS.
+    private var pomodoroRow: some View {
+        HStack(spacing: 9) {
+            SettingIcon(icon: "timer", tint: .orange, isOn: true)
+            Text("Pomodoro")
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+            Spacer(minLength: 6)
+            PopupPill(text: "\(settings.focusMinutes) phút") {
+                PopupMenu.show(AppSettings.focusChoices.map { minutes in
+                    PopupMenu.Item(title: "Tập trung \(minutes) phút", checked: minutes == settings.focusMinutes) {
+                        settings.focusMinutes = minutes
+                    }
+                })
+            }
+            .help("Thời gian tập trung")
+            PopupPill(text: "nghỉ \(settings.breakMinutes)") {
+                PopupMenu.show(AppSettings.breakChoices.map { minutes in
+                    PopupMenu.Item(title: "Nghỉ ngắn \(minutes) phút", checked: minutes == settings.breakMinutes) {
+                        settings.breakMinutes = minutes
+                    }
+                })
+            }
+            .help("Thời gian nghỉ ngắn (nghỉ dài luôn 15 phút)")
+        }
+        .frame(height: 25)
+    }
+
+    private static var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+    }
+}
+
+struct SettingsSectionTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Color(white: 0.48))
+            .frame(height: 16, alignment: .topLeading)
+    }
+}
+
+/// Ô biểu tượng có màu kiểu Cài đặt của Apple; tắt thì xám.
+struct SettingIcon: View {
+    let icon: String
+    let tint: Color
+    let isOn: Bool
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(isOn ? Color.white : Color(white: 0.5))
+            .frame(width: 22, height: 22)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(isOn ? tint : Color(white: 0.18)))
+    }
+}
+
+/// Một dòng bật/tắt: bấm vào bất kỳ chỗ nào trên dòng cũng đổi được.
+struct SettingToggleRow: View {
+    let icon: String
+    let tint: Color
+    let title: String
+    @Binding var isOn: Bool
+    var enabled = true
+
+    var body: some View {
+        Button {
+            isOn.toggle()
+        } label: {
+            HStack(spacing: 9) {
+                SettingIcon(icon: icon, tint: tint, isOn: isOn && enabled)
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(enabled ? Color.white : Color(white: 0.45))
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                MiniSwitch(isOn: isOn && enabled)
+            }
+            .frame(height: 25)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? "Bật" : "Tắt")
+    }
+}
+
+/// Công tắc nhỏ (chỉ để hiển thị; cả dòng mới là nút bấm).
+struct MiniSwitch: View {
+    let isOn: Bool
+
+    var body: some View {
+        Capsule()
+            .fill(isOn ? Color.green : Color(white: 0.26))
+            .frame(width: 30, height: 18)
+            .overlay(alignment: isOn ? .trailing : .leading) {
+                Circle()
+                    .fill(Color.white)
+                    .padding(2)
+            }
+            .animation(.easeOut(duration: 0.15), value: isOn)
+    }
+}

@@ -21,12 +21,18 @@ enum NotchState: Equatable {
 /// Các tab của phần mở rộng.
 enum OpenTab: CaseIterable {
     case main, shelf, display
+    /// Mở bằng nút ⚙︎ ở góc phải, không nằm trong hàng tab.
+    case settings
+
+    /// Các tab hiện ở hàng tab bên trái.
+    static let pills: [OpenTab] = [.main, .shelf, .display]
 
     var title: String {
         switch self {
         case .main: return "Chính"
         case .shelf: return "Kệ file"
         case .display: return "Điều khiển"
+        case .settings: return "Cài đặt"
         }
     }
 }
@@ -63,6 +69,7 @@ final class NotchViewModel: ObservableObject {
     let shelf = FileShelf()
     let display = DisplayCenter()
     let sound = SoundCenter()
+    let music = NowPlayingMonitor()
 
     /// Gọi SAU khi trạng thái đổi (controller cập nhật vùng nhận chuột).
     var onStateChanged: ((NotchState) -> Void)?
@@ -94,7 +101,7 @@ final class NotchViewModel: ObservableObject {
 
     /// Có hoạt động cần hiện ở hai cánh khi thu gọn.
     var hasCompactActivity: Bool {
-        pomodoro.isActive || keepAwake.isActive
+        pomodoro.isActive || keepAwake.isActive || music.showsCompact
     }
 
     // MARK: - Kích thước theo trạng thái
@@ -111,11 +118,33 @@ final class NotchViewModel: ObservableObject {
                 let extra: CGFloat = hud.rowCount > 1 ? Self.hudTwoRowExtra : Self.hudOneRowExtra
                 return CGSize(width: n.width + Self.wingWidth * 2, height: n.height + extra)
             }
+            if banner == nil, music.track != nil {
+                // Nhạc: bìa đĩa, tên bài và ba nút điều khiển.
+                return CGSize(width: max(n.width + 250, 440), height: n.height + Self.musicPeekExtra)
+            }
             return CGSize(width: max(n.width + 250, 440), height: n.height + 52)
         case .open:
-            return CGSize(width: max(n.width + 510, 700), height: n.height + 196)
+            var height = n.height + Self.openBaseHeight
+            if tab == .main {
+                // Hàng ô ở tab Chính gọn hơn các tab khác; có nhạc thì thêm mục Đang phát.
+                height -= Self.mainTileTrim
+                if music.track != nil {
+                    height += Self.musicSectionHeight
+                }
+            }
+            return CGSize(width: max(n.width + 510, 700), height: height)
         }
     }
+
+    /// Chiều cao mở rộng của tab Kệ file / Điều khiển (chưa tính notch).
+    static let openBaseHeight: CGFloat = 196
+    /// Tab Chính thấp hơn chừng này: hàng ô còn khoảng 120 điểm thay vì 160.
+    static let mainTileTrim: CGFloat = 40
+
+    /// Phần nhô xuống khi rê chuột lúc đang có nhạc.
+    static let musicPeekExtra: CGFloat = 54
+    /// Mục Đang phát ở tab Chính (cao 54 + khoảng cách 12).
+    static let musicSectionHeight: CGFloat = 66
 
     /// Phần HUD nhô xuống dưới notch: một hàng / hai hàng.
     static let hudOneRowExtra: CGFloat = 28
@@ -140,9 +169,12 @@ final class NotchViewModel: ObservableObject {
     /// Cửa sổ giữ cố định ở kích thước lớn nhất (cộng chỗ cho hiệu ứng lò xo vượt đà),
     /// để không phải đổi khung cửa sổ trong lúc hiệu ứng chạy.
     var windowSize: CGSize {
-        let open = bodySize(for: .open)
-        return CGSize(width: open.width + topRadius(for: .open) * 2 + 60,
-                      height: open.height + 30)
+        let n = geometry.notchSize
+        let width = max(n.width + 510, 700)
+        // Cửa sổ cố định theo trường hợp cao nhất (tab nào, có nhạc hay không), để không phải đổi kích thước.
+        let tallest = max(Self.openBaseHeight, Self.openBaseHeight - Self.mainTileTrim + Self.musicSectionHeight)
+        return CGSize(width: width + topRadius(for: .open) * 2 + 60,
+                      height: n.height + tallest + 30)
     }
 
     /// Vùng nhận chuột của island ở trạng thái đang có, theo toạ độ màn hình.
@@ -187,7 +219,8 @@ final class NotchViewModel: ObservableObject {
     }
 
     func select(_ tab: OpenTab) {
-        withAnimation(.easeOut(duration: 0.15)) {
+        // Tab Chính thấp hơn các tab khác: đổi tab thì khung co giãn mềm theo.
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.9)) {
             self.tab = tab
         }
     }
@@ -359,8 +392,12 @@ final class NotchViewModel: ObservableObject {
                 guard let self, self.state == .closed else { return }
                 self.banner = nil
                 self.hud = nil
+                // Lần mở sau về lại tab Chính thay vì kẹt ở Cài đặt.
+                if self.tab == .settings {
+                    self.tab = .main
+                }
             }
-        } else if newState == .open || (banner == nil && hud == nil) {
+        } else if newState == .open || (banner == nil && hud == nil && music.track == nil) {
             health.start()
         }
         onStateChanged?(newState)

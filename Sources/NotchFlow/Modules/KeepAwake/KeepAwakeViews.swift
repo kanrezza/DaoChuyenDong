@@ -13,62 +13,52 @@ struct KeepAwakeCompact: View {
 }
 
 /// Ô Giữ máy thức trong phần mở rộng.
+/// Số chính: "Tắt", thời gian còn lại, hoặc "Bật" (giữ đến khi tắt).
+/// Đáy ô: nút Bật/Tắt có chữ + nút chọn thời lượng (chọn là bật luôn).
 struct KeepAwakeTile: View {
     @ObservedObject var keepAwake: KeepAwake
 
     var body: some View {
+        let tint = keepAwake.isActive ? awakeBlue : Color(white: 0.6)
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 0) {
-                Image(systemName: "cup.and.saucer.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(keepAwake.isActive ? awakeBlue : Color(white: 0.25)))
-                Spacer(minLength: 0)
-                SwitchButton(isOn: keepAwake.isActive, label: "Giữ máy thức") {
+            TileHeader(icon: "cup.and.saucer.fill", title: "Giữ máy thức", tint: tint)
+            value
+                .font(TileStyle.value)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                TilePrimaryButton(title: keepAwake.isActive ? "Tắt" : "Bật",
+                                  fill: keepAwake.isActive ? Color(white: 0.2) : awakeBlue,
+                                  foreground: .white) {
                     keepAwake.toggle()
                 }
-            }
-            Text("Giữ máy thức")
-                .font(.system(size: 14, weight: .semibold))
-                .lineLimit(1)
-            status
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            Button {
-                keepAwake.cycleOption()
-            } label: {
-                HStack(spacing: 3) {
-                    Text(keepAwake.option.label)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 8, weight: .bold))
+                PopupPill(text: keepAwake.option.label) {
+                    PopupMenu.show(KeepAwake.options.enumerated().map { index, option in
+                        PopupMenu.Item(title: option.label, checked: index == keepAwake.optionIndex) {
+                            keepAwake.selectOption(index)
+                        }
+                    })
                 }
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(Color(white: 0.2)))
+                .help("Chọn thời lượng (chọn là bật luôn)")
             }
-            .buttonStyle(.plain)
-            .help("Đổi thời lượng")
+            .frame(height: 24)
         }
-        .tileBackground()
+        .compactTile()
     }
 
-    @ViewBuilder private var status: some View {
+    @ViewBuilder private var value: some View {
         if keepAwake.isActive, let until = keepAwake.until {
             let now = Date()
-            HStack(spacing: 3) {
-                Text("Còn")
-                Text(timerInterval: now...max(until, now), countsDown: true, showsHours: true)
-                    .monospacedDigit()
-            }
+            Text(timerInterval: now...max(until, now), countsDown: true, showsHours: true)
+                .foregroundStyle(awakeBlue)
         } else if keepAwake.isActive {
-            Text("Đến khi tắt")
+            Text("Bật")
+                .foregroundStyle(awakeBlue)
         } else {
-            Text("Đang tắt")
+            Text("Tắt")
+                .foregroundStyle(Color(white: 0.4))
         }
     }
 }

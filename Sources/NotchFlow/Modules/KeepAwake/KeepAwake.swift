@@ -38,6 +38,13 @@ final class KeepAwake: ObservableObject {
         }
     }
 
+    /// Chọn thời lượng từ menu: chọn là bật luôn, tính từ bây giờ.
+    func selectOption(_ index: Int) {
+        guard Self.options.indices.contains(index) else { return }
+        optionIndex = index
+        enable()
+    }
+
     /// Đổi thời lượng; nếu đang bật thì tính lại từ bây giờ.
     func cycleOption() {
         optionIndex = (optionIndex + 1) % Self.options.count

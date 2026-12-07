@@ -22,6 +22,14 @@ final class SpotlessWatcher {
         openFile(fromEnd: true)
     }
 
+    /// Ngừng theo dõi hẳn (tắt trong Cài đặt).
+    func stop() {
+        closeFile()
+        directorySource?.cancel()
+        directorySource = nil
+        partial = Data()
+    }
+
     // MARK: - File
 
     private func openFile(fromEnd: Bool) {

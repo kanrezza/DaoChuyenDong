@@ -1,4 +1,19 @@
+import AppKit
 import SwiftUI
+
+/// Bấm ô Máy: mở Spotless (app sức khoẻ máy của bạn); chưa cài thì mở Activity Monitor.
+@MainActor
+enum HealthApps {
+    static func open() {
+        let workspace = NSWorkspace.shared
+        for bundleID in ["local.donmac.app", "com.apple.ActivityMonitor"] {
+            if let url = workspace.urlForApplication(withBundleIdentifier: bundleID) {
+                workspace.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+                return
+            }
+        }
+    }
+}
 
 /// Định dạng số theo kiểu Việt Nam (dấu phẩy thập phân) và giống cách macOS đếm dung lượng.
 enum HealthFormat {
@@ -32,7 +47,7 @@ enum HealthFormat {
         guard let minutes = b.minutesLeft else { return "Đang ước tính…" }
         let hours = minutes / 60
         let rest = minutes % 60
-        return hours > 0 ? "Còn khoảng \(hours) giờ \(rest) phút" : "Còn khoảng \(rest) phút"
+        return hours > 0 ? "Còn ~\(hours) giờ \(rest) phút" : "Còn ~\(rest) phút"
     }
 
     static func batteryIcon(_ snapshot: MacHealthSnapshot?) -> String {
@@ -124,27 +139,36 @@ struct StatPill: View {
 // MARK: - Ô trong phần mở rộng
 
 /// Ba vòng kiểu Apple Watch: CPU (xanh dương), RAM (xanh lá/vàng/đỏ theo áp lực), SSD đã dùng (cam).
+/// Bấm vào để mở Spotless xem chi tiết.
 struct MachineTile: View {
     @ObservedObject var health: MacHealthMonitor
 
     var body: some View {
         let s = health.snapshot
-        HStack(spacing: 12) {
-            ZStack {
-                Ring(fraction: s?.cpu ?? 0, color: .blue, diameter: 66)
-                Ring(fraction: HealthFormat.ramFraction(s), color: HealthFormat.ramTint(s), diameter: 48)
-                Ring(fraction: HealthFormat.diskUsedFraction(s), color: .orange, diameter: 30)
+        Button {
+            HealthApps.open()
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    Ring(fraction: s?.cpu ?? 0, color: .blue, diameter: 58, lineWidth: 5)
+                    Ring(fraction: HealthFormat.ramFraction(s), color: HealthFormat.ramTint(s), diameter: 42, lineWidth: 5)
+                    Ring(fraction: HealthFormat.diskUsedFraction(s), color: .orange, diameter: 26, lineWidth: 5)
+                }
+                .frame(width: 58, height: 58)
+                VStack(alignment: .leading, spacing: 5) {
+                    LegendLine(name: "CPU", value: HealthFormat.cpu(s), color: .blue)
+                    LegendLine(name: "RAM", value: HealthFormat.ram(s), color: HealthFormat.ramTint(s))
+                    LegendLine(name: "SSD", value: HealthFormat.diskFree(s), color: .orange)
+                }
             }
-            .frame(width: 66, height: 66)
-            VStack(alignment: .leading, spacing: 4) {
-                LegendLine(name: "CPU", value: HealthFormat.cpu(s), color: .blue)
-                LegendLine(name: "RAM", value: HealthFormat.ram(s), color: HealthFormat.ramTint(s))
-                LegendLine(name: "SSD", value: HealthFormat.diskFree(s), color: .orange)
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: TileStyle.radius, style: .continuous).fill(TileStyle.fill))
+            .contentShape(RoundedRectangle(cornerRadius: TileStyle.radius, style: .continuous))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(white: 0.11)))
+        .buttonStyle(TilePressStyle())
+        .help("Mở Spotless để xem chi tiết")
     }
 }
 
@@ -152,18 +176,19 @@ struct Ring: View {
     let fraction: Double
     let color: Color
     let diameter: CGFloat
+    var lineWidth: CGFloat = 6
 
     var body: some View {
         ZStack {
             Circle()
-                .stroke(color.opacity(0.25), lineWidth: 6)
+                .stroke(color.opacity(0.22), lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: max(0.001, min(1, fraction)))
-                .stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.easeOut(duration: 0.5), value: fraction)
         }
-        .frame(width: diameter - 6, height: diameter - 6)
+        .frame(width: diameter - lineWidth, height: diameter - lineWidth)
     }
 }
 
@@ -176,11 +201,12 @@ struct LegendLine: View {
         HStack(spacing: 5) {
             Text(name)
                 .foregroundStyle(color)
+                .frame(width: 28, alignment: .leading)
             Text(value)
                 .foregroundStyle(.white)
                 .monospacedDigit()
         }
-        .font(.system(size: 12, weight: .semibold))
+        .font(.system(size: 11.5, weight: .semibold))
         .lineLimit(1)
     }
 }
@@ -191,24 +217,19 @@ struct BatteryTile: View {
     var body: some View {
         let s = health.snapshot
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 5) {
-                Image(systemName: HealthFormat.batteryIcon(s))
-                Text("Pin")
-            }
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(HealthFormat.batteryTint(s))
+            TileHeader(icon: HealthFormat.batteryIcon(s), title: "Pin", tint: HealthFormat.batteryTint(s))
             Text(HealthFormat.battery(s))
-                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .font(TileStyle.value)
                 .monospacedDigit()
                 .foregroundStyle(.white)
             Spacer(minLength: 0)
             Text(HealthFormat.batteryNote(s))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
+                .font(TileStyle.detail)
+                .foregroundStyle(TileStyle.detailColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(height: 24, alignment: .bottomLeading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(white: 0.11)))
+        .compactTile()
     }
 }

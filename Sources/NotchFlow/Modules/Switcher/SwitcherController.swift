@@ -19,6 +19,8 @@ final class SwitcherController: NSObject {
     private let thumbnailer = WindowThumbnailer()
     private var panel: NSPanel?
     private var sessionKeys: [UInt32] = []
+    /// ⌥Tab và ⇧⌥Tab (đăng ký suốt lúc bật).
+    private var mainKeys: [UInt32] = []
     private var modifierWatch: Task<Void, Never>?
     private var captureTask: Task<Void, Never>?
     private var isOpen = false
@@ -26,15 +28,28 @@ final class SwitcherController: NSObject {
     private static let askedScreenRecordingKey = "askedScreenRecording"
 
     func start() {
+        guard mainKeys.isEmpty else { return }
         model.onPick = { [weak self] index in
             self?.commit(index: index)
         }
-        hotKeys.register(keyCode: kVK_Tab, modifiers: optionKey) { [weak self] in
+        let forward = hotKeys.register(keyCode: kVK_Tab, modifiers: optionKey) { [weak self] in
             self?.tabPressed(forward: true)
         }
-        hotKeys.register(keyCode: kVK_Tab, modifiers: optionKey | shiftKey) { [weak self] in
+        let backward = hotKeys.register(keyCode: kVK_Tab, modifiers: optionKey | shiftKey) { [weak self] in
             self?.tabPressed(forward: false)
         }
+        mainKeys = [forward, backward].compactMap { $0 }
+    }
+
+    /// Tắt trong Cài đặt: trả ⌥Tab lại cho macOS / app khác.
+    func stop() {
+        if isOpen {
+            cancel()
+        }
+        for id in mainKeys {
+            hotKeys.unregister(id)
+        }
+        mainKeys = []
     }
 
     // MARK: - Mở / chuyển / đóng

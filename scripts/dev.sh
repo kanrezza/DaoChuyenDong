@@ -1,9 +1,10 @@
 #!/bin/bash
 # Lệnh làm việc hằng ngày với NotchFlow.
 #   bash scripts/dev.sh build             build Debug để kiểm tra lỗi biên dịch
-#   bash scripts/dev.sh run               build Release, đóng gói build/NotchFlow.app rồi mở
+#   bash scripts/dev.sh run               build Release, cài vào /Applications (ổ trong) rồi mở từ đó,
+#                                         nên rút ổ BIWIN ra NotchFlow vẫn chạy (install là tên khác của run)
+#   bash scripts/dev.sh try               build rồi mở thẳng build/NotchFlow.app trên BIWIN, không cài
 #   bash scripts/dev.sh stop              tắt app
-#   bash scripts/dev.sh install           chép app vào /Applications (ổ trong) rồi mở
 #   bash scripts/dev.sh clean             xoá thư mục build trong dự án (.build, build)
 #   bash scripts/dev.sh commit "nội dung" commit mọi thay đổi, chỉ mang tên bạn (không ghi công AI)
 #   bash scripts/dev.sh hooks             cài hook tự bỏ dòng ghi công AI cho mọi commit
@@ -40,20 +41,22 @@ case "${1:-run}" in
   app)
     bash scripts/bundle.sh
     ;;
-  run)
+  run|install)
+    # App chạy từ ổ trong: rút BIWIN ra vẫn dùng được, và mở cùng macOS được.
+    bash scripts/bundle.sh
+    pkill -x "$APP" || true
+    rm -rf "/Applications/$APP.app"
+    ditto "$BUNDLE" "/Applications/$APP.app"
+    open "/Applications/$APP.app"
+    echo "Đã cài vào /Applications/$APP.app và mở từ ổ trong."
+    ;;
+  try)
     bash scripts/bundle.sh
     pkill -x "$APP" || true
     open "$BUNDLE"
     ;;
   stop)
     pkill -x "$APP" || true
-    ;;
-  install)
-    bash scripts/bundle.sh
-    pkill -x "$APP" || true
-    rm -rf "/Applications/$APP.app"
-    cp -R "$BUNDLE" /Applications/
-    open "/Applications/$APP.app"
     ;;
   clean)
     rm -rf .build build

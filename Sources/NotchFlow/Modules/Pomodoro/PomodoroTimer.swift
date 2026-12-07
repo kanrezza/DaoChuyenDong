@@ -25,8 +25,9 @@ final class PomodoroTimer: ObservableObject {
     /// Số phiên tập trung đã xong trong vòng hiện tại.
     @Published private(set) var cycleCount = 0
 
-    let focusMinutes = 25
-    let shortBreakMinutes = 5
+    /// Đọc từ Cài đặt mỗi lần dùng: đổi trong Cài đặt là phiên sau áp dụng ngay.
+    var focusMinutes: Int { AppSettings.shared.focusMinutes }
+    var shortBreakMinutes: Int { AppSettings.shared.breakMinutes }
     let longBreakMinutes = 15
     let sessionsPerCycle = 4
 

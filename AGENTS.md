@@ -7,8 +7,9 @@ Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 
 - Chỉ cần Command Line Tools (`xcode-select --install`). Không dùng Xcode project.
 - `bash scripts/dev.sh build`: build Debug, dùng để kiểm tra lỗi biên dịch.
-- `bash scripts/dev.sh run`: build Release, đóng gói `build/NotchFlow.app` rồi mở.
-- `bash scripts/dev.sh install`: chép app vào `/Applications` (ổ trong) rồi mở.
+- `bash scripts/dev.sh run`: build Release, đóng gói, cài vào `/Applications` (ổ trong) rồi mở từ đó.
+  Lần đầu chạy từ `/Applications` app tự bật "Mở cùng macOS" (tắt được ở menu chuột phải).
+- `bash scripts/dev.sh try`: mở thẳng `build/NotchFlow.app` trên BIWIN để thử nhanh, không cài.
 - `bash scripts/dev.sh stop`: tắt app. Hoặc chuột phải vào notch → Thoát NotchFlow.
 - Mã nguồn và thư mục build (`.build/`, `build/`) nằm trên ổ BIWIN. Chỉ file `.app` cuối cùng được chép vào ổ trong.
 - Hàm riêng của macOS (SkyLight, DisplayServices, IOAVService, _AXUIElementGetWindow) luôn tìm lúc chạy qua
@@ -22,7 +23,8 @@ Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 Sources/NotchFlow/
   App/       điểm vào, AppDelegate
   Notch/     cửa sổ notch: đo notch, hình, trạng thái, giao diện
-  System/    theo dõi hệ thống: toàn màn hình, phím tắt (Carbon), quyền hệ thống, cảnh báo Spotless (watch.jsonl)
+  System/    theo dõi hệ thống: toàn màn hình, phím tắt (Carbon), quyền hệ thống, cảnh báo Spotless (watch.jsonl),
+             AppSettings (cài đặt trong UserDefaults; mỗi phần có start/stop và tự bật/tắt theo cài đặt), mở cùng macOS
   Modules/   mỗi tính năng một thư mục
     MacHealth/  CPU, RAM, pin, SSD (chỉ đo khi island mở)
     Switcher/   chuyển cửa sổ ⌥Tab: liệt kê qua Accessibility, ảnh qua ScreenCaptureKit
@@ -30,9 +32,13 @@ Sources/NotchFlow/
     KeepAwake/  giữ máy thức (thay Amphetamine), cánh phải khi thu gọn, tự tắt khi pin < 20%
     Shelf/      kệ file: kéo thả vào notch, chỉ lưu đường dẫn (shelf.json), kéo ra app khác
     HUD/        bắt phím âm lượng/độ sáng (event tap, chỉ loại system-defined), âm lượng qua CoreAudio
-    Display/    độ sáng màn tích hợp (DisplayServices), màn ngoài qua DDC (IOAVService) hoặc làm tối phần mềm,
-                độ phân giải / tần số quét (CGDisplayMode)
-    (sắp có)    Music
+    Display/    tab Điều khiển: độ sáng màn tích hợp (DisplayServices), màn ngoài qua DDC (IOAVService) hoặc
+                làm tối phần mềm, độ phân giải / tần số quét (CGDisplayMode); âm lượng ở HUD/SoundCenter
+    Music/      "Đang phát": bìa đĩa + sóng nhạc ở hai cánh, nút điều khiển khi rê chuột, mục Đang phát ở tab Chính
+    Settings/   trang Cài đặt (nút ⚙︎): bật/tắt Nhạc, HUD phím, ⌥Tab, cảnh báo Spotless; mở cùng macOS; Pomodoro
+Sources/NotchFlowMedia/
+             thư viện ObjC để /usr/bin/perl nạp (app không liên kết): đọc MediaRemote, in JSON ra stdout,
+             nhận lệnh qua stdin. Từ macOS 15.4 chỉ tiến trình của Apple đọc được MediaRemote, nên phải đi đường này.
 Support/     Info.plist
 scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; no-ai.sh: giữ commit chỉ mang tên bạn
 ```
@@ -42,7 +48,8 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 1. **Nhẹ là trên hết.**
    - Khi notch thu gọn: không có timer, không đo định kỳ. CPU phải gần 0%.
      Ngoại lệ là hoạt động người dùng tự bật: Pomodoro đếm ngược bằng `Text(timerInterval:)` của hệ thống
-     (không tự chạy timer từng giây); Giữ máy thức chỉ thức dậy lúc hết hạn hoặc 5 phút một lần để xem pin.
+     (không tự chạy timer từng giây); Giữ máy thức chỉ thức dậy lúc hết hạn hoặc 5 phút một lần để xem pin;
+     sóng nhạc chạy bằng Core Animation (WindowServer vẽ), trợ giúp nhạc chỉ thức dậy khi MediaRemote báo đổi.
    - Chuột chỉ được theo dõi bằng sự kiện (chạy khi chuột di chuyển, không hỏi vòng), và việc xử lý chỉ là so một hình chữ nhật.
    - Hiệu ứng phải mượt: cửa sổ notch giữ kích thước cố định, chỉ khung đen đổi kích thước; nội dung bên trong
      dàn trang ở kích thước cuối cùng; không dùng bóng đổ hay blur trên phần đang chạy hiệu ứng.
@@ -89,15 +96,23 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 - [ ] Kéo file từ kệ ra Finder/app khác được; notch không thu lại giữa chừng.
 - [ ] Spotless ghi cảnh báo mới vào watch.jsonl: notch báo trong vài giây; bấm vào thì mở Spotless.
 - [ ] Phím âm lượng: HUD dưới notch, macOS không hiện HUD riêng; loa không chỉnh được (HDMI…) thì để macOS xử lý.
-- [ ] Phím độ sáng: chỉnh cả màn tích hợp và màn ngoài; tab Màn hình kéo được độ sáng, đổi độ phân giải/tần số.
+- [ ] Phím độ sáng: chỉnh cả màn tích hợp và màn ngoài; tab Điều khiển kéo được độ sáng, âm lượng,
+      đổi độ phân giải/tần số.
 - [ ] Thoát app khi màn ngoài đang làm tối phần mềm: màu màn trở lại bình thường.
+- [ ] Phát nhạc (Spotify, Apple Music, YouTube trong Brave): hai cánh hiện bìa đĩa + sóng nhạc; dừng ~20 giây thì thu.
+- [ ] Rê chuột khi có nhạc: tên bài + ba nút; bấm phát/dừng, bài tiếp/trước đúng app đang phát.
+- [ ] Tab Chính khi có nhạc: mục Đang phát, kéo thanh tiến độ để tua; bấm "Đang phát · app" mở app đó.
+- [ ] Thoát NotchFlow: tiến trình perl của phần Nhạc cũng tự thoát (`pgrep -fl notchflow_media`).
+- [ ] Cài đặt: tắt Nhạc thì hai cánh nhạc biến mất và perl thoát; tắt HUD thì macOS hiện HUD của nó;
+      tắt ⌥Tab thì ⌥Tab trả về cho macOS; bật lại đều chạy ngay, không cần mở lại app.
 
 ## Lộ trình
 
 - v1: khung notch (tuần 1), Mac Health, Pomodoro, giữ máy thức, kệ file, cảnh báo từ Spotless.
-- v1.5 (đang thử): HUD âm lượng/độ sáng, tab Màn hình (độ sáng màn ngoài qua DDC, độ phân giải, tần số quét).
-- Đang làm: chuyển cửa sổ có ảnh xem trước (cần quyền Trợ năng và Ghi màn hình). Chưa có: cửa sổ ở Space khác.
-- Nhạc: đọc thông tin "Đang phát" của macOS; từ macOS 15.4 cần cách vòng, phải thử sớm.
+- v1.5: HUD âm lượng/độ sáng gọn, tab Điều khiển (độ sáng màn ngoài qua DDC, âm lượng, độ phân giải, tần số quét).
+- Chuyển cửa sổ có ảnh xem trước (cần quyền Trợ năng và Ghi màn hình). Chưa có: cửa sổ ở Space khác.
+- v1.6 (đang thử): Nhạc qua trợ giúp perl + MediaRemote (cách của mediaremote-adapter, giấy phép BSD-3).
+- Không làm: tính năng kiểu Mac Mouse Fix (người dùng đã chốt).
 
 ## Liên kết với Spotless Mac
 

@@ -38,6 +38,7 @@ struct MiniRing: View {
 struct PomodoroTimeText: View {
     @ObservedObject var pomodoro: PomodoroTimer
     let size: CGFloat
+    var weight: Font.Weight = .bold
 
     var body: some View {
         Group {
@@ -48,7 +49,7 @@ struct PomodoroTimeText: View {
                 Text(Self.format(pomodoro.remaining()))
             }
         }
-        .font(.system(size: size, weight: .bold, design: .rounded))
+        .font(.system(size: size, weight: weight, design: .rounded))
         .monospacedDigit()
         .lineLimit(1)
     }
@@ -60,37 +61,42 @@ struct PomodoroTimeText: View {
 }
 
 /// Ô Pomodoro trong phần mở rộng.
+/// Chưa chạy: một nút "Bắt đầu" có chữ cho dễ bấm. Đang chạy: tạm dừng · bỏ qua · dừng hẳn.
 struct PomodoroTile: View {
     @ObservedObject var pomodoro: PomodoroTimer
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("\(pomodoro.phase.title) · \(pomodoro.sessionLabel)")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color.orange)
-                .lineLimit(1)
-            PomodoroTimeText(pomodoro: pomodoro, size: 30)
+            TileHeader(icon: "timer", title: "\(pomodoro.phase.title) · \(pomodoro.sessionLabel)", tint: .orange)
+            PomodoroTimeText(pomodoro: pomodoro, size: 24, weight: .semibold)
                 .foregroundStyle(Color.orange)
             Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                CircleButton(icon: pomodoro.isRunning ? "pause.fill" : "play.fill",
-                             fill: .orange, foreground: .black,
-                             label: pomodoro.isRunning ? "Tạm dừng" : "Bắt đầu") {
-                    pomodoro.toggle()
+            HStack(spacing: 6) {
+                if pomodoro.isActive {
+                    CircleButton(icon: pomodoro.isRunning ? "pause.fill" : "play.fill",
+                                 fill: .orange, foreground: .black,
+                                 label: pomodoro.isRunning ? "Tạm dừng" : "Tiếp tục", size: 24) {
+                        pomodoro.toggle()
+                    }
+                } else {
+                    TilePrimaryButton(icon: "play.fill", title: "Bắt đầu", fill: .orange, foreground: .black) {
+                        pomodoro.toggle()
+                    }
                 }
-                CircleButton(icon: "forward.fill", fill: Color(white: 0.22), foreground: .white,
-                             label: "Bỏ qua") {
+                CircleButton(icon: "forward.fill", fill: Color(white: 0.2), foreground: .white,
+                             label: "Bỏ qua", size: 24) {
                     pomodoro.skip()
                 }
                 if pomodoro.isActive {
-                    CircleButton(icon: "stop.fill", fill: Color(white: 0.22), foreground: .white,
-                                 label: "Dừng hẳn") {
+                    CircleButton(icon: "stop.fill", fill: Color(white: 0.2), foreground: .white,
+                                 label: "Dừng hẳn", size: 24) {
                         pomodoro.reset()
                     }
                 }
             }
+            .frame(height: 24)
         }
-        .tileBackground()
+        .compactTile()
     }
 }
 
@@ -99,17 +105,19 @@ struct CircleButton: View {
     let fill: Color
     let foreground: Color
     let label: String
+    var size: CGFloat = 30
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 12, weight: .bold))
+                .font(.system(size: size * 0.4, weight: .bold))
                 .foregroundStyle(foreground)
-                .frame(width: 30, height: 30)
+                .frame(width: size, height: size)
                 .background(Circle().fill(fill))
+                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .accessibilityLabel(label)
         .help(label)
     }
