@@ -9,22 +9,39 @@ struct SettingsView: View {
 
     var body: some View {
         HStack(spacing: 10) {
+            // Tám công tắc chia hai cột cho gọn: cột trái là phần chính, cột phải là các loại thông báo.
             VStack(alignment: .leading, spacing: 1) {
                 SettingsSectionTitle(text: "Tính năng")
-                SettingToggleRow(icon: "music.note", tint: Color(red: 1, green: 0.27, blue: 0.42),
-                                 title: "Nhạc trên notch", isOn: $settings.musicEnabled)
-                SettingToggleRow(icon: "speaker.wave.2.fill", tint: Color(red: 0.39, green: 0.47, blue: 0.62),
-                                 title: "HUD âm lượng & độ sáng", isOn: $settings.mediaKeysEnabled)
-                SettingToggleRow(icon: "rectangle.on.rectangle", tint: Color(red: 0.55, green: 0.42, blue: 1),
-                                 title: "⌥Tab chuyển cửa sổ", isOn: $settings.switcherEnabled)
-                SettingToggleRow(icon: "bolt.fill", tint: .green,
-                                 title: "Pin & tai nghe", isOn: $settings.deviceAlertsEnabled)
-                    .help("Cắm sạc, pin yếu 20% / 10%, kết nối tai nghe Bluetooth")
-                SettingToggleRow(icon: "arrow.down.circle.fill", tint: .blue,
-                                 title: "Tải xong file", isOn: $settings.downloadsEnabled)
-                    .help("Báo khi file trong thư mục Tải về vừa tải xong")
-                SettingToggleRow(icon: "bell.fill", tint: .orange,
-                                 title: "Cảnh báo từ Spotless", isOn: $settings.spotlessEnabled)
+                HStack(alignment: .top, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        SettingToggleRow(icon: "music.note", tint: Color(red: 1, green: 0.27, blue: 0.42),
+                                         title: "Nhạc", isOn: $settings.musicEnabled)
+                            .help("Bìa đĩa, sóng nhạc, nút điều khiển trên notch")
+                        SettingToggleRow(icon: "speaker.wave.2.fill", tint: Color(red: 0.39, green: 0.47, blue: 0.62),
+                                         title: "HUD phím", isOn: $settings.mediaKeysEnabled)
+                            .help("HUD âm lượng và độ sáng dưới notch")
+                        SettingToggleRow(icon: "rectangle.on.rectangle", tint: Color(red: 0.55, green: 0.42, blue: 1),
+                                         title: "⌥Tab", isOn: $settings.switcherEnabled)
+                            .help("Bảng chuyển cửa sổ có ảnh xem trước")
+                        SettingToggleRow(icon: "bell.fill", tint: .orange,
+                                         title: "Spotless", isOn: $settings.spotlessEnabled)
+                            .help("Cảnh báo từ Spotless Mac")
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        SettingToggleRow(icon: "bolt.fill", tint: .green,
+                                         title: "Pin & tai nghe", isOn: $settings.deviceAlertsEnabled)
+                            .help("Cắm sạc, pin yếu 20% / 10%, kết nối tai nghe Bluetooth")
+                        SettingToggleRow(icon: "arrow.down.circle.fill", tint: .blue,
+                                         title: "Tải xong file", isOn: $settings.downloadsEnabled)
+                            .help("Báo khi file trong thư mục Tải về vừa tải xong")
+                        SettingToggleRow(icon: "video.fill", tint: Color(red: 0.2, green: 0.78, blue: 0.35),
+                                         title: "Camera & micro", isOn: $settings.privacyEnabled)
+                            .help("Chấm xanh khi camera bật, chấm cam khi micro bật")
+                        SettingToggleRow(icon: "camera.viewfinder", tint: .red,
+                                         title: "Chụp & quay", isOn: $settings.captureEnabled)
+                            .help("Ảnh vừa chụp màn hình, đang quay màn hình")
+                    }
+                }
             }
             .compactTile()
 
@@ -53,7 +70,7 @@ struct SettingsView: View {
                 .frame(height: 24)
             }
             .compactTile()
-            .frame(width: 300)
+            .frame(width: 264)
         }
         .onAppear {
             launchAtLogin = LaunchAtLogin.isEnabled

@@ -26,6 +26,10 @@
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>NotchFlow hiện tên và pin tai nghe Bluetooth trên notch khi bạn kết nối. Mọi thứ xử lý trong máy.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>NotchFlow hiện ảnh vừa chụp màn hình (macOS lưu ở Màn hình nền) trên notch để bạn kéo vào app khác. NotchFlow chỉ đọc ảnh vừa chụp.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>NotchFlow hiện ảnh vừa chụp màn hình trên notch nếu bạn đặt nơi lưu ảnh chụp trong Tài liệu.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>NotchFlow báo trên notch khi một file trong thư mục Tải về vừa tải xong. NotchFlow chỉ xem tên file, không đọc nội dung.</string>
 </dict>

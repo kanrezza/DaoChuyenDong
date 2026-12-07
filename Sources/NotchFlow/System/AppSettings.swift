@@ -18,6 +18,10 @@ final class AppSettings: ObservableObject {
     @Published var deviceAlertsEnabled: Bool { didSet { save(deviceAlertsEnabled, Key.devices) } }
     /// Thông báo file vừa tải xong trong ~/Downloads.
     @Published var downloadsEnabled: Bool { didSet { save(downloadsEnabled, Key.downloads) } }
+    /// Đèn báo camera / micro đang dùng.
+    @Published var privacyEnabled: Bool { didSet { save(privacyEnabled, Key.privacy) } }
+    /// Ảnh vừa chụp màn hình + đang quay màn hình.
+    @Published var captureEnabled: Bool { didSet { save(captureEnabled, Key.capture) } }
     /// Pomodoro: phút tập trung / nghỉ ngắn.
     @Published var focusMinutes: Int { didSet { save(focusMinutes, Key.focus) } }
     @Published var breakMinutes: Int { didSet { save(breakMinutes, Key.breakTime) } }
@@ -32,6 +36,8 @@ final class AppSettings: ObservableObject {
         static let spotless = "settings.spotless"
         static let devices = "settings.deviceAlerts"
         static let downloads = "settings.downloads"
+        static let privacy = "settings.privacy"
+        static let capture = "settings.capture"
         static let focus = "settings.focusMinutes"
         static let breakTime = "settings.breakMinutes"
     }
@@ -44,6 +50,8 @@ final class AppSettings: ObservableObject {
         spotlessEnabled = defaults.object(forKey: Key.spotless) as? Bool ?? true
         deviceAlertsEnabled = defaults.object(forKey: Key.devices) as? Bool ?? true
         downloadsEnabled = defaults.object(forKey: Key.downloads) as? Bool ?? true
+        privacyEnabled = defaults.object(forKey: Key.privacy) as? Bool ?? true
+        captureEnabled = defaults.object(forKey: Key.capture) as? Bool ?? true
         focusMinutes = defaults.object(forKey: Key.focus) as? Int ?? 25
         breakMinutes = defaults.object(forKey: Key.breakTime) as? Int ?? 5
     }

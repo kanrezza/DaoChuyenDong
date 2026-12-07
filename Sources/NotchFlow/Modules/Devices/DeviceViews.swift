@@ -53,6 +53,12 @@ struct ActivityWings: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .truncationMode(.tail)
+        case let .privacy(camera, _):
+            PrivacyDot(camera: camera)
+            Text(camera ? "Camera" : "Micro")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
         }
     }
 
@@ -84,7 +90,80 @@ struct ActivityWings: View {
                     .foregroundStyle(Color(white: 0.6))
                     .lineLimit(1)
             }
+        case let .privacy(camera, app):
+            Text(app ?? "đang bật")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(camera ? PrivacyDot.cameraColor : PrivacyDot.micColor)
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
+    }
+}
+
+/// Chấm đèn riêng tư: xanh lá khi camera bật, cam khi chỉ micro bật (giống iPhone và macOS).
+struct PrivacyDot: View {
+    let camera: Bool
+
+    static let cameraColor = Color(red: 0.2, green: 0.84, blue: 0.29)
+    static let micColor = Color(red: 1, green: 0.62, blue: 0.04)
+
+    var body: some View {
+        Circle()
+            .fill(camera ? Self.cameraColor : Self.micColor)
+            .frame(width: 7, height: 7)
+            .accessibilityLabel(camera ? "Camera đang bật" : "Micro đang bật")
+    }
+}
+
+/// Cánh trái lúc đang quay màn hình: chấm đỏ + thời gian đã quay (SwiftUI tự đếm mỗi giây,
+/// không chạy hiệu ứng liên tục cho đỡ tốn CPU trong lúc quay).
+struct RecordingWing: View {
+    let startedAt: Date
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(Color.red)
+                .frame(width: 7, height: 7)
+            Text(timerInterval: startedAt...Date.distantFuture, countsDown: false, showsHours: false)
+                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.red)
+                .lineLimit(1)
+        }
+        .accessibilityLabel("Đang quay màn hình")
+    }
+}
+
+/// Rê chuột vào lúc đang quay: thời gian đã quay + nút Dừng (như bấm ⌘⌃⎋).
+struct RecordingPeekRow: View {
+    @ObservedObject var recording: ScreenRecordingWatcher
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "record.circle.fill")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(Color.red))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Đang quay màn hình")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                if let start = recording.startedAt {
+                    Text(timerInterval: start...Date.distantFuture, countsDown: false, showsHours: true)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color(white: 0.55))
+                }
+            }
+            .lineLimit(1)
+            Spacer(minLength: 6)
+            TilePrimaryButton(icon: "stop.fill", title: "Dừng", fill: .red, foreground: .white) {
+                recording.stopRecording()
+            }
+        }
+        .frame(height: 40)
     }
 }
 

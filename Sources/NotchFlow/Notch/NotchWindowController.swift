@@ -15,7 +15,8 @@ final class NotchWindowController: NSObject {
     private let mediaKeys = MediaKeyTap()
     private let power = PowerWatcher()
     private let bluetooth = BluetoothWatcher()
-    private let downloads = DownloadsWatcher()
+    private let downloads = NewFileWatcher.downloads()
+    private let screenshots = NewFileWatcher.screenshots()
     private var monitors: [Any] = []
     private var mouseInside = false
     private var subscriptions = Set<AnyCancellable>()
@@ -28,7 +29,9 @@ final class NotchWindowController: NSObject {
         self.hosting = FirstMouseHostingView(rootView: NotchView(model: model,
                                                                  pomodoro: model.pomodoro,
                                                                  keepAwake: model.keepAwake,
-                                                                 music: model.music))
+                                                                 music: model.music,
+                                                                 privacy: model.privacy,
+                                                                 recording: model.recording))
         super.init()
 
         // Không để SwiftUI tự đổi kích thước cửa sổ.
@@ -128,6 +131,29 @@ final class NotchWindowController: NSObject {
         }
         settings.$downloadsEnabled.removeDuplicates().sink { [weak self] enabled in
             if enabled { self?.downloads.start() } else { self?.downloads.stop() }
+        }.store(in: &subscriptions)
+
+        // Đèn camera / micro: chỉ thức dậy khi thiết bị bắt đầu hay dừng chạy.
+        model.privacy.onStarted = { [weak self] camera, app in
+            self?.model.showPrivacyStarted(camera: camera, app: app)
+        }
+        settings.$privacyEnabled.removeDuplicates().sink { [weak self] enabled in
+            if enabled { self?.model.privacy.start() } else { self?.model.privacy.stop() }
+        }.store(in: &subscriptions)
+
+        // Chụp / quay màn hình: ảnh vừa chụp hiện trên notch; đang quay thì chấm đỏ + thời gian.
+        screenshots.onFinished = { [weak self] url, _ in
+            self?.model.showScreenCapture(url)
+        }
+        settings.$captureEnabled.removeDuplicates().sink { [weak self] enabled in
+            guard let self else { return }
+            if enabled {
+                self.screenshots.start()
+                self.model.recording.start()
+            } else {
+                self.screenshots.stop()
+                self.model.recording.stop()
+            }
         }.store(in: &subscriptions)
     }
 

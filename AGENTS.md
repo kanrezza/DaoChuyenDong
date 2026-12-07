@@ -14,6 +14,9 @@ Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 - Mã nguồn và thư mục build (`.build/`, `build/`) nằm trên ổ BIWIN. Chỉ file `.app` cuối cùng được chép vào ổ trong.
 - Hàm riêng của macOS (SkyLight, DisplayServices, IOAVService, _AXUIElementGetWindow) luôn tìm lúc chạy qua
   `DynamicSymbol` hoặc khai báo yếu; thiếu hàm thì tính năng đó tự tắt, không được làm app lỗi.
+- Log: dùng `NSLog` như thường, nhưng trong module này nó là hàm riêng (System/Log.swift) ghi qua `Logger`
+  công khai, vì macOS mới giấu nội dung NSLog thành `<private>`. Xem:
+  `log stream --style compact --predicate 'subsystem == "local.notchflow.app"'`.
 - Ký app: chạy một lần `bash scripts/make-cert.sh` để có chứng chỉ "NotchFlow Dev". Chữ ký ổn định nên macOS
   giữ quyền Trợ năng / Ghi màn hình qua các lần build (ký ad-hoc thì phải cấp lại mỗi lần).
 
@@ -39,7 +42,13 @@ Sources/NotchFlow/
                 mở cùng macOS; Pomodoro
     Devices/    cắm sạc + pin yếu 20%/10% (IOPS notification) và tai nghe Bluetooth (IOBluetooth connect
                 notification, pin qua thuộc tính riêng có kiểm tra trước): hai cánh dài ra 2,5–3,5 giây rồi thu;
-                tải xong file (DispatchSource trên ~/Downloads, chỉ xem tên): thông báo kéo file ra được
+                tải xong file (NewFileWatcher: DispatchSource trên ~/Downloads, chỉ xem tên): thông báo kéo file ra được;
+                ảnh chụp màn hình (NewFileWatcher trên nơi lưu của com.apple.screencapture, nhận ảnh qua xattr
+                kMDItemIsScreenCapture): ảnh nhỏ kéo ra được, nút Chép;
+                đèn camera/micro (CoreAudio + CoreMediaIO listener kiểu C, app dùng micro qua process object macOS 14+);
+                đang quay màn hình (KVO runningApplications; chỉ khi screencaptureui chạy mới xem mỗi giây: ô của nó
+                trên menu bar qua AXExtrasMenuBar — dấu hiệu chính đã thử trên macOS 26; cửa sổ tầng 25 và cờ -v của
+                screencapture chỉ là dự phòng, ở chế độ ⌘⇧5 screencapture chạy "-pdiU" không có -v)
 Sources/NotchFlowMedia/
              thư viện ObjC để /usr/bin/perl nạp (app không liên kết): đọc MediaRemote, in JSON ra stdout,
              nhận lệnh qua stdin. Từ macOS 15.4 chỉ tiến trình của Apple đọc được MediaRemote, nên phải đi đường này.
@@ -112,6 +121,12 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 - [ ] Pin tụt qua 20% rồi 10% khi chạy pin: mỗi ngưỡng báo đỏ một lần; cắm sạc rồi rút thì tính lại từ đầu.
 - [ ] Tải file bằng Brave/Safari: xong thì notch báo tên + dung lượng; kéo biểu tượng vào app khác được;
       "Mở" mở file, nút thư mục hiện trong Finder; file .crdownload/.download đang tải thì không báo.
+- [ ] Mở FaceTime/Zoom/Meet: cánh báo "● Camera" / "● Micro · tên app" ~3 giây, sau đó chấm nhỏ ở cánh phải
+      tới khi tắt; "Hey Siri" luôn nghe thì không bật chấm.
+- [ ] ⌘⇧5 quay màn hình: cánh trái chấm đỏ + thời gian; rê chuột có nút Dừng (⌘⌃⎋). Không đúng thì xem log
+      "NotchFlow quay màn hình" để chỉnh điều kiện nhận nút Dừng trên menu bar.
+- [ ] ⌘⇧4 chụp: notch hiện ảnh nhỏ (chậm ~5 giây nếu bật "Hiện ảnh thu nhỏ nổi" của macOS); kéo ảnh vào app
+      khác được; Chép rồi ⌘V vào chat ra ảnh.
 - [ ] Cài đặt: tắt Nhạc thì hai cánh nhạc biến mất và perl thoát; tắt HUD thì macOS hiện HUD của nó;
       tắt ⌥Tab thì ⌥Tab trả về cho macOS; bật lại đều chạy ngay, không cần mở lại app.
 

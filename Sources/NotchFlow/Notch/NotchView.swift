@@ -10,6 +10,8 @@ struct NotchView: View {
     @ObservedObject var pomodoro: PomodoroTimer
     @ObservedObject var keepAwake: KeepAwake
     @ObservedObject var music: NowPlayingMonitor
+    @ObservedObject var privacy: PrivacyMonitor
+    @ObservedObject var recording: ScreenRecordingWatcher
 
     var body: some View {
         let state = model.state
@@ -23,7 +25,8 @@ struct NotchView: View {
 
         ZStack(alignment: .top) {
             Color.black
-            NotchContent(state: state, model: model, music: music, hasWings: hasWings)
+            NotchContent(state: state, model: model, music: music, privacy: privacy, recording: recording,
+                         hasWings: hasWings)
         }
         .frame(width: size.width + shoulder * 2, height: size.height, alignment: .top)
         .clipShape(shape)
@@ -67,6 +70,8 @@ struct NotchContent: View {
     // nên bỏ qua vẽ lại → HUD đứng yên ở số cũ khi bấm phím liên tục.
     @ObservedObject var model: NotchViewModel
     @ObservedObject var music: NowPlayingMonitor
+    @ObservedObject var privacy: PrivacyMonitor
+    @ObservedObject var recording: ScreenRecordingWatcher
     let hasWings: Bool
 
     /// Hiện ra: mờ dần vào và hơi phóng từ trên xuống, trễ một chút sau khi khung bắt đầu nở.
@@ -91,7 +96,7 @@ struct NotchContent: View {
             } else if hasWings {
                 let closedSize = model.bodySize(for: .closed)
                 CompactWings(pomodoro: model.pomodoro, keepAwake: model.keepAwake, music: music,
-                             notchSize: notchSize)
+                             privacy: privacy, recording: recording, notchSize: notchSize)
                     .frame(width: closedSize.width, height: closedSize.height)
                     .transition(.opacity)
             } else {
@@ -109,6 +114,8 @@ struct NotchContent: View {
                     Group {
                         if let banner = model.banner {
                             BannerRow(banner: banner, onDragStart: { model.beginDragOut() })
+                        } else if recording.isRecording {
+                            RecordingPeekRow(recording: recording)
                         } else if music.track != nil {
                             MusicPeekRow(music: music)
                                 .padding(.top, 2)
@@ -140,14 +147,18 @@ struct CompactWings: View {
     @ObservedObject var pomodoro: PomodoroTimer
     @ObservedObject var keepAwake: KeepAwake
     @ObservedObject var music: NowPlayingMonitor
+    @ObservedObject var privacy: PrivacyMonitor
+    @ObservedObject var recording: ScreenRecordingWatcher
     let notchSize: CGSize
 
     var body: some View {
         let showsMusic = music.showsCompact && music.track != nil
         HStack(spacing: 0) {
-            // Cánh trái: bìa đĩa (có nhạc), Pomodoro.
+            // Cánh trái: đang quay màn hình (ưu tiên), hoặc bìa đĩa (có nhạc), Pomodoro.
             HStack(spacing: 6) {
-                if showsMusic {
+                if let startedAt = recording.startedAt {
+                    RecordingWing(startedAt: startedAt)
+                } else if showsMusic {
                     ArtworkView(image: music.artwork, accent: music.accent, size: 20, radius: 5)
                     if pomodoro.isActive {
                         // Đang có nhạc thì Pomodoro chỉ còn vòng nhỏ cho đủ chỗ.
@@ -166,7 +177,7 @@ struct CompactWings: View {
             // Vùng camera: để trống.
             Color.clear
                 .frame(width: notchSize.width)
-            // Cánh phải: giữ máy thức, sóng nhạc.
+            // Cánh phải: giữ máy thức, sóng nhạc, đèn camera/micro (sát mép ngoài như iPhone).
             HStack(spacing: 7) {
                 if keepAwake.isActive {
                     KeepAwakeCompact()
@@ -174,6 +185,9 @@ struct CompactWings: View {
                 if showsMusic {
                     WaveformView(playing: music.track?.isPlaying == true, color: music.accent)
                         .frame(width: 16, height: 12)
+                }
+                if privacy.isActive {
+                    PrivacyDot(camera: privacy.cameraOn)
                 }
             }
             .padding(.trailing, 10)
@@ -231,13 +245,11 @@ struct FileBannerRow: View {
     let banner: NotchBanner
     let file: URL
     let onDragStart: () -> Void
+    @State private var copied = false
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: file.path))
-                .resizable()
-                .interpolation(.high)
-                .frame(width: 34, height: 34)
+            preview
                 .onDrag {
                     onDragStart()
                     return NSItemProvider(contentsOf: file) ?? NSItemProvider()
@@ -254,8 +266,17 @@ struct FileBannerRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 6)
-            TilePrimaryButton(title: "Mở", fill: Color(white: 0.2), foreground: .white) {
-                NSWorkspace.shared.open(file)
+            if banner.fileKind == .screenshot, !ScreenCaptureFiles.isMovie(file) {
+                // Ảnh chụp: chép vào clipboard để dán thẳng vào chat.
+                TilePrimaryButton(icon: copied ? "checkmark" : nil, title: copied ? "Đã chép" : "Chép",
+                                  fill: Color(white: 0.2), foreground: .white) {
+                    ScreenCaptureFiles.copyToClipboard(file)
+                    copied = true
+                }
+            } else {
+                TilePrimaryButton(title: "Mở", fill: Color(white: 0.2), foreground: .white) {
+                    NSWorkspace.shared.open(file)
+                }
             }
             Button {
                 NSWorkspace.shared.activateFileViewerSelecting([file])
@@ -271,6 +292,25 @@ struct FileBannerRow: View {
             .help("Hiện trong Finder")
         }
         .frame(height: 40)
+    }
+
+    /// Ảnh chụp màn hình: ảnh nhỏ thật, bo góc có viền mảnh. File khác: biểu tượng của Finder.
+    @ViewBuilder private var preview: some View {
+        if let thumbnail = banner.thumbnail {
+            Image(nsImage: thumbnail)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fill)
+                .frame(width: 44, height: 34)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .stroke(Color.white.opacity(0.18), lineWidth: 1))
+        } else {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: file.path))
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 34, height: 34)
+        }
     }
 }
 

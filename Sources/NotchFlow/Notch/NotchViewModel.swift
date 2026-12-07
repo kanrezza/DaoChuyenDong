@@ -51,8 +51,16 @@ struct NotchBanner: Equatable {
     let subtitle: String
     /// Bấm vào thông báo thì làm gì; nil: mở rộng notch.
     var action: BannerAction? = nil
-    /// Có file đi kèm (tải xong): hiện biểu tượng file kéo ra được, nút Mở / Finder.
+    /// Có file đi kèm (tải xong, ảnh chụp màn hình): hiện file kéo ra được, nút Mở/Chép và Finder.
     var file: URL? = nil
+    var fileKind: BannerFileKind = .download
+    /// Ảnh nhỏ của file (ảnh chụp màn hình); nil thì dùng biểu tượng của Finder.
+    var thumbnail: NSImage? = nil
+}
+
+enum BannerFileKind: Equatable {
+    case download
+    case screenshot
 }
 
 @MainActor
@@ -77,6 +85,8 @@ final class NotchViewModel: ObservableObject {
     let display = DisplayCenter()
     let sound = SoundCenter()
     let music = NowPlayingMonitor()
+    let privacy = PrivacyMonitor()
+    let recording = ScreenRecordingWatcher()
 
     /// Gọi SAU khi trạng thái đổi (controller cập nhật vùng nhận chuột).
     var onStateChanged: ((NotchState) -> Void)?
@@ -109,6 +119,7 @@ final class NotchViewModel: ObservableObject {
     /// Có hoạt động cần hiện ở hai cánh khi thu gọn.
     var hasCompactActivity: Bool {
         activity != nil || pomodoro.isActive || keepAwake.isActive || music.showsCompact
+            || privacy.isActive || recording.isRecording
     }
 
     // MARK: - Kích thước theo trạng thái
@@ -127,6 +138,10 @@ final class NotchViewModel: ObservableObject {
                 // HUD gọn: rộng bằng notch cộng hai cánh, chỉ nhô xuống dưới notch một dải mỏng.
                 let extra: CGFloat = hud.rowCount > 1 ? Self.hudTwoRowExtra : Self.hudOneRowExtra
                 return CGSize(width: n.width + Self.wingWidth * 2, height: n.height + extra)
+            }
+            if banner == nil, recording.isRecording {
+                // Đang quay màn hình: hàng thời gian + nút Dừng, cỡ như thông báo.
+                return CGSize(width: max(n.width + 250, 440), height: n.height + 52)
             }
             if banner == nil, music.track != nil {
                 // Nhạc: bìa đĩa, tên bài và ba nút điều khiển.
@@ -154,8 +169,8 @@ final class NotchViewModel: ObservableObject {
     static let openBaseHeight: CGFloat = 196
     /// Tab Chính thấp hơn chừng này: hàng ô còn khoảng 120 điểm thay vì 160.
     static let mainTileTrim: CGFloat = 40
-    /// Trang Cài đặt cao hơn chừng này (6 dòng bật/tắt).
-    static let settingsExtra: CGFloat = 24
+    /// Trang Cài đặt cao hơn chừng này (công tắc xếp hai cột nên không cần cao thêm).
+    static let settingsExtra: CGFloat = 0
 
     /// Phần nhô xuống khi rê chuột lúc đang có nhạc.
     static let musicPeekExtra: CGFloat = 54
@@ -399,6 +414,26 @@ final class NotchViewModel: ObservableObject {
                    duration: 5)
     }
 
+    /// Vừa chụp / quay màn hình xong: ảnh nhỏ kéo thẳng vào app khác được, nút Chép (ảnh) hoặc Mở (video).
+    func showScreenCapture(_ url: URL) {
+        let movie = ScreenCaptureFiles.isMovie(url)
+        var subtitle = movie ? "Bản ghi màn hình" : "Kéo ảnh vào app khác hoặc bấm Chép"
+        if movie, let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+            subtitle += " · " + ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
+        }
+        showBanner(NotchBanner(icon: movie ? "video.fill" : "camera.viewfinder", tint: .white,
+                               title: movie ? "Đã quay màn hình" : "Đã chụp màn hình",
+                               subtitle: subtitle,
+                               action: .revealFile(url), file: url, fileKind: .screenshot,
+                               thumbnail: movie ? nil : ScreenCaptureFiles.thumbnail(of: url)),
+                   duration: 5)
+    }
+
+    /// Camera / micro vừa bật: hai cánh báo kèm tên app; sau đó chỉ còn chấm nhỏ ở cánh phải.
+    func showPrivacyStarted(camera: Bool, app: String?) {
+        showActivity(.privacy(camera: camera, app: app))
+    }
+
     /// Pin yếu: notch đang thu gọn thì hai cánh đỏ; đang rê chuột / mở thì dùng thông báo để không bị bỏ lỡ.
     func showLowBattery(percent: Int) {
         if state == .closed {
@@ -475,7 +510,8 @@ final class NotchViewModel: ObservableObject {
                     self.tab = .main
                 }
             }
-        } else if newState == .open || (banner == nil && hud == nil && music.track == nil) {
+        } else if newState == .open
+                    || (banner == nil && hud == nil && music.track == nil && !recording.isRecording) {
             health.start()
         }
         onStateChanged?(newState)

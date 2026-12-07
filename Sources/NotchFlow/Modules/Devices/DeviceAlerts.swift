@@ -7,12 +7,14 @@ enum IslandActivity: Equatable {
     case charging(percent: Int, isCharging: Bool)
     case lowBattery(percent: Int)
     case headphones(name: String, icon: String, battery: HeadphoneBattery?)
+    /// Camera hoặc micro vừa bật (kèm tên app nếu biết).
+    case privacy(camera: Bool, app: String?)
 
     /// Mỗi cánh rộng bao nhiêu (rộng hơn cánh Pomodoro/nhạc vì có chữ).
     var wingWidth: CGFloat {
         switch self {
         case .charging, .lowBattery: return 80
-        case .headphones: return 108
+        case .headphones, .privacy: return 108
         }
     }
 
@@ -20,6 +22,7 @@ enum IslandActivity: Equatable {
     var duration: Double {
         switch self {
         case .charging: return 2.5
+        case .privacy: return 3
         case .lowBattery, .headphones: return 3.5
         }
     }
