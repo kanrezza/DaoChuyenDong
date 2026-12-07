@@ -17,4 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Chuyển cửa sổ (⌥Tab) chạy độc lập với notch.
         switcher.start()
     }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        notch?.stop()
+    }
 }

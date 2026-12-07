@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum NotchState: Equatable {
@@ -17,12 +18,31 @@ enum NotchState: Equatable {
     }
 }
 
-/// Thông báo ngắn hiện trên notch vài giây (hết giờ Pomodoro, pin yếu, sau này là cảnh báo từ Spotless).
+/// Các tab của phần mở rộng.
+enum OpenTab: CaseIterable {
+    case main, shelf, display
+
+    var title: String {
+        switch self {
+        case .main: return "Chính"
+        case .shelf: return "Kệ file"
+        case .display: return "Điều khiển"
+        }
+    }
+}
+
+enum BannerAction: Equatable {
+    case openSpotless
+}
+
+/// Thông báo ngắn hiện trên notch vài giây (hết giờ Pomodoro, pin yếu, cảnh báo từ Spotless).
 struct NotchBanner: Equatable {
     let icon: String
     let tint: Color
     let title: String
     let subtitle: String
+    /// Bấm vào thông báo thì làm gì; nil: mở rộng notch.
+    var action: BannerAction? = nil
 }
 
 @MainActor
@@ -30,11 +50,19 @@ final class NotchViewModel: ObservableObject {
     @Published private(set) var state: NotchState = .closed
     @Published var geometry: NotchGeometry
     @Published private(set) var banner: NotchBanner?
+    @Published private(set) var tab: OpenTab = .main
+    /// Đang có file được kéo ngang qua notch.
+    @Published private(set) var dropTargeted = false
+    /// HUD âm lượng / độ sáng đang hiện.
+    @Published private(set) var hud: HUDInfo?
 
     /// Sức khỏe máy: chỉ đo khi island đang mở.
     let health = MacHealthMonitor()
     let pomodoro = PomodoroTimer()
     let keepAwake = KeepAwake()
+    let shelf = FileShelf()
+    let display = DisplayCenter()
+    let sound = SoundCenter()
 
     /// Gọi SAU khi trạng thái đổi (controller cập nhật vùng nhận chuột).
     var onStateChanged: ((NotchState) -> Void)?
@@ -44,13 +72,13 @@ final class NotchViewModel: ObservableObject {
 
     private var pending: Task<Void, Never>?
     private var hovering = false
+    /// Đang kéo một file từ kệ ra ngoài: không thu notch lại giữa chừng.
+    private var draggingOut = false
 
     /// Thời gian chờ trước khi mở xem nhanh (tránh mở nhầm khi chuột lướt qua).
     private let hoverDelay = 0.08
     /// Thời gian chờ trước khi thu lại sau khi chuột rời đi.
     private let leaveDelay = 0.3
-    /// Thông báo tự thu lại sau chừng này giây nếu không rê chuột vào.
-    private let bannerDuration = 5.0
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
@@ -78,20 +106,33 @@ final class NotchViewModel: ObservableObject {
         case .closed:
             return hasCompactActivity ? CGSize(width: n.width + Self.wingWidth * 2, height: n.height) : n
         case .peek:
+            if let hud {
+                // HUD gọn: rộng bằng notch cộng hai cánh, chỉ nhô xuống dưới notch một dải mỏng.
+                let extra: CGFloat = hud.rowCount > 1 ? Self.hudTwoRowExtra : Self.hudOneRowExtra
+                return CGSize(width: n.width + Self.wingWidth * 2, height: n.height + extra)
+            }
             return CGSize(width: max(n.width + 250, 440), height: n.height + 52)
         case .open:
             return CGSize(width: max(n.width + 510, 700), height: n.height + 196)
         }
     }
 
+    /// Phần HUD nhô xuống dưới notch: một hàng / hai hàng.
+    static let hudOneRowExtra: CGFloat = 28
+    static let hudTwoRowExtra: CGFloat = 50
+
     func topRadius(for state: NotchState) -> CGFloat {
-        state == .closed ? 6 : 14
+        switch state {
+        case .closed: return 6
+        case .peek: return hud == nil ? 14 : 10
+        case .open: return 14
+        }
     }
 
     func bottomRadius(for state: NotchState) -> CGFloat {
         switch state {
         case .closed: return 10
-        case .peek: return 22
+        case .peek: return hud == nil ? 22 : 16
         case .open: return 34
         }
     }
@@ -128,16 +169,26 @@ final class NotchViewModel: ObservableObject {
 
     func mouseExited() {
         hovering = false
-        schedule(after: leaveDelay) { [weak self] in
-            guard let self, !self.hovering else { return }
-            self.set(.closed)
+        guard !draggingOut else { return }
+        scheduleClose(after: leaveDelay)
+    }
+
+    /// Bấm vào island: thông báo có hành động riêng thì làm việc đó, còn lại thì mở rộng.
+    func tapped() {
+        pending?.cancel()
+        if state == .peek, let action = banner?.action {
+            perform(action)
+            set(.closed)
+            return
+        }
+        if state != .open {
+            set(.open)
         }
     }
 
-    func tapped() {
-        pending?.cancel()
-        if state != .open {
-            set(.open)
+    func select(_ tab: OpenTab) {
+        withAnimation(.easeOut(duration: 0.15)) {
+            self.tab = tab
         }
     }
 
@@ -145,21 +196,111 @@ final class NotchViewModel: ObservableObject {
     func forceClose() {
         pending?.cancel()
         hovering = false
+        draggingOut = false
         set(.closed, animated: false)
+    }
+
+    // MARK: - Kéo thả
+
+    /// File được kéo vào notch: mở rộng ngay ở tab Kệ file để có chỗ thả rộng.
+    func setDropTargeted(_ targeted: Bool) {
+        dropTargeted = targeted
+        guard targeted else { return }
+        pending?.cancel()
+        hovering = true
+        tab = .shelf
+        if state != .open {
+            set(.open)
+        }
+    }
+
+    func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        var accepted = false
+        for provider in providers where provider.canLoadObject(ofClass: URL.self) {
+            accepted = true
+            _ = provider.loadObject(ofClass: URL.self) { [weak self] url, _ in
+                guard let url else { return }
+                Task { @MainActor in
+                    self?.shelf.add([url])
+                }
+            }
+        }
+        dropTargeted = false
+        return accepted
+    }
+
+    func beginDragOut() {
+        draggingOut = true
+        pending?.cancel()
+    }
+
+    /// Nhả chuột sau khi kéo file ra: nếu chuột đã ra ngoài thì thu notch lại.
+    func endDragOut() {
+        guard draggingOut else { return }
+        draggingOut = false
+        if !hovering {
+            scheduleClose(after: leaveDelay)
+        }
+    }
+
+    // MARK: - HUD
+
+    /// Hiện thanh âm lượng / độ sáng dưới notch; tự thu lại sau 1,4 giây.
+    func showHUD(_ info: HUDInfo) {
+        // Đang hiện thông báo/chỉ số mà chuyển sang HUD (hoặc đổi số hàng) thì co giãn mềm, không giật.
+        if state == .peek, hud?.rowCount != info.rowCount {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.92)) {
+                hud = info
+            }
+        } else {
+            hud = info
+        }
+        if state == .closed {
+            set(.peek)
+        }
+        guard !hovering else { return }
+        scheduleClose(after: 1.4)
     }
 
     // MARK: - Thông báo
 
     /// Nở notch ra hiện thông báo; tự thu lại sau vài giây nếu người dùng không rê chuột vào.
-    func showBanner(_ banner: NotchBanner) {
+    func showBanner(_ banner: NotchBanner, duration: Double = 5) {
         self.banner = banner
         if state == .closed {
             set(.peek)
         }
         guard !hovering else { return }
-        schedule(after: bannerDuration) { [weak self] in
-            guard let self, !self.hovering else { return }
-            self.set(.closed)
+        scheduleClose(after: duration)
+    }
+
+    /// Cảnh báo từ Spotless Mac (đọc từ watch.jsonl). Bấm vào thì mở Spotless.
+    func showSpotlessEvent(kind: String, text: String) {
+        let style = Self.spotlessStyle(for: kind)
+        showBanner(NotchBanner(icon: style.icon, tint: style.tint, title: style.title,
+                               subtitle: text, action: .openSpotless),
+                   duration: 8)
+    }
+
+    private static func spotlessStyle(for kind: String) -> (icon: String, tint: Color, title: String) {
+        switch kind {
+        case "stuck": return ("exclamationmark.triangle.fill", .yellow, "Tiến trình bị kẹt")
+        case "kill": return ("xmark.octagon.fill", .orange, "Đã buộc dừng tiến trình kẹt")
+        case "battery": return ("battery.25", .yellow, "Pin tụt dù đang cắm sạc")
+        case "slow": return ("bolt.fill", .yellow, "Sạc chậm")
+        case "heat": return ("thermometer.sun.fill", .orange, "Máy đang nóng")
+        case "disk": return ("internaldrive.fill", .orange, "Ổ trong sắp đầy")
+        case "pressure": return ("memorychip.fill", .red, "Máy thiếu RAM")
+        default: return ("info.circle.fill", .blue, "Spotless Mac")
+        }
+    }
+
+    private func perform(_ action: BannerAction) {
+        switch action {
+        case .openSpotless:
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "local.donmac.app") {
+                NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+            }
         }
     }
 
@@ -177,6 +318,13 @@ final class NotchViewModel: ObservableObject {
     }
 
     // MARK: - Nội bộ
+
+    private func scheduleClose(after seconds: Double) {
+        schedule(after: seconds) { [weak self] in
+            guard let self, !self.hovering, !self.draggingOut else { return }
+            self.set(.closed)
+        }
+    }
 
     private func schedule(after seconds: Double, _ action: @escaping @MainActor () -> Void) {
         pending?.cancel()
@@ -204,13 +352,15 @@ final class NotchViewModel: ObservableObject {
 
         if newState == .closed {
             health.stop()
+            dropTargeted = false
             // Xoá thông báo sau khi hiệu ứng thu lại chạy xong.
             Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: 350_000_000)
                 guard let self, self.state == .closed else { return }
                 self.banner = nil
+                self.hud = nil
             }
-        } else if newState == .open || banner == nil {
+        } else if newState == .open || (banner == nil && hud == nil) {
             health.start()
         }
         onStateChanged?(newState)

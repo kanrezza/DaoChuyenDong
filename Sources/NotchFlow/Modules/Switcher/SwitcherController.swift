@@ -148,6 +148,11 @@ final class SwitcherController: NSObject {
     private func closeSelectedWindow() {
         guard model.items.indices.contains(model.selected) else { return }
         let item = model.items[model.selected]
+        // Cửa sổ chỉ tìm thấy qua Dock thì không đóng thẳng được: báo bằng tiếng "bíp".
+        guard !item.viaDock else {
+            NSSound.beep()
+            return
+        }
         WindowCatalog.close(item)
         removeItems { $0.id == item.id }
     }

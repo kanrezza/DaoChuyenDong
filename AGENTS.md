@@ -11,6 +11,8 @@ Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 - `bash scripts/dev.sh install`: chép app vào `/Applications` (ổ trong) rồi mở.
 - `bash scripts/dev.sh stop`: tắt app. Hoặc chuột phải vào notch → Thoát NotchFlow.
 - Mã nguồn và thư mục build (`.build/`, `build/`) nằm trên ổ BIWIN. Chỉ file `.app` cuối cùng được chép vào ổ trong.
+- Hàm riêng của macOS (SkyLight, DisplayServices, IOAVService, _AXUIElementGetWindow) luôn tìm lúc chạy qua
+  `DynamicSymbol` hoặc khai báo yếu; thiếu hàm thì tính năng đó tự tắt, không được làm app lỗi.
 - Ký app: chạy một lần `bash scripts/make-cert.sh` để có chứng chỉ "NotchFlow Dev". Chữ ký ổn định nên macOS
   giữ quyền Trợ năng / Ghi màn hình qua các lần build (ký ad-hoc thì phải cấp lại mỗi lần).
 
@@ -20,13 +22,17 @@ Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 Sources/NotchFlow/
   App/       điểm vào, AppDelegate
   Notch/     cửa sổ notch: đo notch, hình, trạng thái, giao diện
-  System/    theo dõi hệ thống: toàn màn hình, phím tắt (Carbon), quyền hệ thống
+  System/    theo dõi hệ thống: toàn màn hình, phím tắt (Carbon), quyền hệ thống, cảnh báo Spotless (watch.jsonl)
   Modules/   mỗi tính năng một thư mục
     MacHealth/  CPU, RAM, pin, SSD (chỉ đo khi island mở)
     Switcher/   chuyển cửa sổ ⌥Tab: liệt kê qua Accessibility, ảnh qua ScreenCaptureKit
     Pomodoro/   25/5/15 phút, cánh trái khi thu gọn, thông báo khi hết giờ
     KeepAwake/  giữ máy thức (thay Amphetamine), cánh phải khi thu gọn, tự tắt khi pin < 20%
-    (sắp có)    Shelf, Music, HUD, Display, cảnh báo từ Spotless (dùng NotchBanner)
+    Shelf/      kệ file: kéo thả vào notch, chỉ lưu đường dẫn (shelf.json), kéo ra app khác
+    HUD/        bắt phím âm lượng/độ sáng (event tap, chỉ loại system-defined), âm lượng qua CoreAudio
+    Display/    độ sáng màn tích hợp (DisplayServices), màn ngoài qua DDC (IOAVService) hoặc làm tối phần mềm,
+                độ phân giải / tần số quét (CGDisplayMode)
+    (sắp có)    Music
 Support/     Info.plist
 scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; no-ai.sh: giữ commit chỉ mang tên bạn
 ```
@@ -79,11 +85,17 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 - [ ] Activity Monitor: RAM trong ngân sách, CPU ~0% khi thu gọn.
 - [ ] ⌥Tab: hiện lưới cửa sổ, Tab/⇧Tab/mũi tên đổi ô, nhả ⌥ là chuyển đúng cửa sổ; bấm nhanh ⌥Tab là về cửa sổ trước.
 - [ ] Trong bảng: W đóng cửa sổ, M thu nhỏ, Q thoát app, Esc huỷ; app đang dùng không bị mất focus khi huỷ.
+- [ ] Kéo file từ Finder lên notch: notch mở tab Kệ file; thả vào thì file nằm trên kệ, file gốc không đổi.
+- [ ] Kéo file từ kệ ra Finder/app khác được; notch không thu lại giữa chừng.
+- [ ] Spotless ghi cảnh báo mới vào watch.jsonl: notch báo trong vài giây; bấm vào thì mở Spotless.
+- [ ] Phím âm lượng: HUD dưới notch, macOS không hiện HUD riêng; loa không chỉnh được (HDMI…) thì để macOS xử lý.
+- [ ] Phím độ sáng: chỉnh cả màn tích hợp và màn ngoài; tab Màn hình kéo được độ sáng, đổi độ phân giải/tần số.
+- [ ] Thoát app khi màn ngoài đang làm tối phần mềm: màu màn trở lại bình thường.
 
 ## Lộ trình
 
 - v1: khung notch (tuần 1), Mac Health, Pomodoro, giữ máy thức, kệ file, cảnh báo từ Spotless.
-- v1.5: HUD âm lượng/độ sáng, tab Màn hình (độ sáng màn ngoài qua DDC, độ phân giải).
+- v1.5 (đang thử): HUD âm lượng/độ sáng, tab Màn hình (độ sáng màn ngoài qua DDC, độ phân giải, tần số quét).
 - Đang làm: chuyển cửa sổ có ảnh xem trước (cần quyền Trợ năng và Ghi màn hình). Chưa có: cửa sổ ở Space khác.
 - Nhạc: đọc thông tin "Đang phát" của macOS; từ macOS 15.4 cần cách vòng, phải thử sớm.
 

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Toàn bộ nội dung vẽ trong cửa sổ notch.
 /// Chỉ khung đen (và hình cắt) đổi kích thước theo hiệu ứng; nội dung bên trong luôn dàn trang
@@ -20,16 +21,7 @@ struct NotchView: View {
 
         ZStack(alignment: .top) {
             Color.black
-            NotchContent(state: state,
-                         notchSize: model.geometry.notchSize,
-                         closedSize: model.bodySize(for: .closed),
-                         peekSize: model.bodySize(for: .peek),
-                         openSize: model.bodySize(for: .open),
-                         banner: model.banner,
-                         hasWings: hasWings,
-                         health: model.health,
-                         pomodoro: pomodoro,
-                         keepAwake: keepAwake)
+            NotchContent(state: state, model: model, hasWings: hasWings)
         }
         .frame(width: size.width + shoulder * 2, height: size.height, alignment: .top)
         .clipShape(shape)
@@ -38,6 +30,11 @@ struct NotchView: View {
         .opacity(visible ? 1 : 0)
         .contentShape(shape)
         .onTapGesture { model.tapped() }
+        // Kéo file vào notch: mở tab Kệ file để thả.
+        .onDrop(of: [UTType.fileURL],
+                isTargeted: Binding(get: { model.dropTargeted }, set: { model.setDropTargeted($0) })) { providers in
+            model.handleDrop(providers)
+        }
         .contextMenu {
             Button(pomodoro.isRunning ? "Tạm dừng Pomodoro" : "Bắt đầu Pomodoro") { pomodoro.toggle() }
             Button(keepAwake.isActive ? "Tắt giữ máy thức" : "Giữ máy thức (\(keepAwake.option.label))") {
@@ -56,15 +53,10 @@ struct NotchView: View {
 /// Nội dung theo từng trạng thái, mỗi trạng thái có kích thước cố định của riêng nó.
 struct NotchContent: View {
     let state: NotchState
-    let notchSize: CGSize
-    let closedSize: CGSize
-    let peekSize: CGSize
-    let openSize: CGSize
-    let banner: NotchBanner?
+    // Phải quan sát model: nếu chỉ giữ tham chiếu thường, SwiftUI thấy state/hasWings không đổi
+    // nên bỏ qua vẽ lại → HUD đứng yên ở số cũ khi bấm phím liên tục.
+    @ObservedObject var model: NotchViewModel
     let hasWings: Bool
-    let health: MacHealthMonitor
-    let pomodoro: PomodoroTimer
-    let keepAwake: KeepAwake
 
     /// Hiện ra: mờ dần vào và hơi phóng từ trên xuống, trễ một chút sau khi khung bắt đầu nở.
     /// Biến mất: tắt rất nhanh để khung thu lại gọn.
@@ -77,10 +69,12 @@ struct NotchContent: View {
     }
 
     var body: some View {
+        let notchSize = model.geometry.notchSize
         switch state {
         case .closed:
             if hasWings {
-                CompactWings(pomodoro: pomodoro, keepAwake: keepAwake, notchSize: notchSize)
+                let closedSize = model.bodySize(for: .closed)
+                CompactWings(pomodoro: model.pomodoro, keepAwake: model.keepAwake, notchSize: notchSize)
                     .frame(width: closedSize.width, height: closedSize.height)
                     .transition(.opacity)
             } else {
@@ -88,19 +82,29 @@ struct NotchContent: View {
                     .frame(width: 1, height: 1)
             }
         case .peek:
+            let peekSize = model.bodySize(for: .peek)
             Group {
-                if let banner {
-                    BannerRow(banner: banner)
+                if let hud = model.hud {
+                    HUDView(info: hud)
+                        .padding(.top, notchSize.height + 6)
+                        .padding(.horizontal, 16)
                 } else {
-                    HealthPeekRow(health: health)
+                    Group {
+                        if let banner = model.banner {
+                            BannerRow(banner: banner)
+                        } else {
+                            HealthPeekRow(health: model.health)
+                        }
+                    }
+                    .padding(.top, notchSize.height + 4)
+                    .padding(.horizontal, 20)
                 }
             }
-            .padding(.top, notchSize.height + 4)
-            .padding(.horizontal, 20)
             .frame(width: peekSize.width, height: peekSize.height, alignment: .top)
             .transition(appear)
         case .open:
-            OpenView(notchWidth: notchSize.width, health: health, pomodoro: pomodoro, keepAwake: keepAwake)
+            let openSize = model.bodySize(for: .open)
+            OpenView(model: model, notchWidth: notchSize.width)
                 .padding(.top, 8)
                 .padding(.horizontal, 22)
                 .padding(.bottom, 18)
@@ -163,6 +167,11 @@ struct BannerRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 0)
+            if banner.action == .openSpotless {
+                Image(systemName: "arrow.up.forward.app")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
         }
         .frame(height: 40)
     }
@@ -171,16 +180,21 @@ struct BannerRow: View {
 // MARK: - Mở rộng
 
 struct OpenView: View {
+    @ObservedObject var model: NotchViewModel
+    @ObservedObject var shelf: FileShelf
     let notchWidth: CGFloat
-    let health: MacHealthMonitor
-    let pomodoro: PomodoroTimer
-    let keepAwake: KeepAwake
+
+    init(model: NotchViewModel, notchWidth: CGFloat) {
+        _model = ObservedObject(wrappedValue: model)
+        _shelf = ObservedObject(wrappedValue: model.shelf)
+        self.notchWidth = notchWidth
+    }
 
     var body: some View {
         VStack(spacing: 14) {
             // Hàng trên cùng nằm hai bên camera: tab bên trái; ngày và cài đặt bên phải.
             HStack(spacing: 0) {
-                TabPills()
+                TabPills(selected: model.tab, shelfCount: shelf.items.count) { model.select($0) }
                 Spacer(minLength: notchWidth + 24)
                 TimelineView(.everyMinute) { context in
                     Text(context.date, format: .dateTime.weekday(.wide).day().month(.defaultDigits))
@@ -197,12 +211,21 @@ struct OpenView: View {
             }
             .frame(height: 28)
 
-            HStack(spacing: 12) {
-                MachineTile(health: health)
-                    .frame(width: 210)
-                PomodoroTile(pomodoro: pomodoro)
-                BatteryTile(health: health)
-                KeepAwakeTile(keepAwake: keepAwake)
+            switch model.tab {
+            case .main:
+                HStack(spacing: 12) {
+                    MachineTile(health: model.health)
+                        .frame(width: 210)
+                    PomodoroTile(pomodoro: model.pomodoro)
+                    BatteryTile(health: model.health)
+                    KeepAwakeTile(keepAwake: model.keepAwake)
+                }
+            case .shelf:
+                ShelfView(shelf: shelf, targeted: model.dropTargeted) {
+                    model.beginDragOut()
+                }
+            case .display:
+                ControlsTabView(display: model.display, sound: model.sound)
             }
         }
         .foregroundStyle(.white)
@@ -210,21 +233,51 @@ struct OpenView: View {
 }
 
 struct TabPills: View {
-    private let tabs = ["Chính", "Kệ file", "Màn hình"]
+    let selected: OpenTab
+    let shelfCount: Int
+    let onSelect: (OpenTab) -> Void
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(tabs, id: \.self) { tab in
-                Text(tab)
-                    .font(.system(size: 12, weight: tab == "Chính" ? .semibold : .medium))
-                    .foregroundStyle(tab == "Chính" ? Color.white : Color(white: 0.56))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(tab == "Chính" ? Color(white: 0.23) : Color.clear))
+            ForEach(OpenTab.allCases, id: \.self) { tab in
+                let isSelected = tab == selected
+                Button {
+                    onSelect(tab)
+                } label: {
+                    Text(tab == .shelf && shelfCount > 0 ? "\(tab.title) · \(shelfCount)" : tab.title)
+                        .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? Color.white : Color(white: 0.56))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(isSelected ? Color(white: 0.23) : Color.clear))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(3)
         .background(Capsule().fill(Color(white: 0.11)))
+    }
+}
+
+struct ComingSoon: View {
+    let icon: String
+    let title: String
+    let note: String
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(Color(white: 0.6))
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+            Text(note)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(white: 0.08)))
     }
 }
 
