@@ -174,7 +174,7 @@ final class NotchViewModel: ObservableObject {
     static let minOpenNotch: CGFloat = 32
     /// Tab Chính thấp hơn chừng này: hàng ô còn khoảng 120 điểm thay vì 160.
     static let mainTileTrim: CGFloat = 40
-    /// Trang Cài đặt cao hơn chừng này (cột Chung thêm dòng Ưu tiên màn ngoài).
+    /// Trang Cài đặt cao hơn chừng này (cột Chung có 4 dòng + nút Thoát).
     static let settingsExtra: CGFloat = 8
 
     /// Phần nhô xuống khi rê chuột lúc đang có nhạc.
@@ -216,11 +216,13 @@ final class NotchViewModel: ObservableObject {
     var windowSize: CGSize {
         let n = geometry.notchSize
         let width = max(n.width + 510, 700)
-        // Cửa sổ cố định theo trường hợp cao nhất (tab nào, có nhạc hay không), để không phải đổi kích thước.
+        // Cửa sổ cố định theo trường hợp cao nhất (tab nào, có nhạc hay không, cỡ lớn nhất),
+        // để không phải đổi kích thước cửa sổ.
         let tallest = max(Self.openBaseHeight + Self.settingsExtra,
                           Self.openBaseHeight - Self.mainTileTrim + Self.musicSectionHeight)
-        return CGSize(width: width + 14 * 2 + 60,
-                      height: max(n.height, Self.minOpenNotch) + tallest + 30)
+        let scale = CGFloat(AppSettings.maxScale)
+        return CGSize(width: (width + 14 * 2) * scale + 60,
+                      height: (max(n.height, Self.minOpenNotch) + tallest) * scale + 30)
     }
 
     /// Vùng nhận chuột của island ở trạng thái đang có, theo toạ độ màn hình.

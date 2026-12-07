@@ -59,6 +59,7 @@ struct SettingsView: View {
                 SettingToggleRow(icon: "display", tint: Color(red: 0.25, green: 0.55, blue: 1),
                                  title: "Ưu tiên màn ngoài", isOn: $settings.preferExternalScreen)
                     .help("Cắm màn ngoài là notch tự chuyển sang đó, rút ra thì về lại MacBook")
+                scaleRow
                 pomodoroRow
                 Spacer(minLength: 0)
                 HStack(spacing: sc(6)) {
@@ -78,6 +79,28 @@ struct SettingsView: View {
         .onAppear {
             launchAtLogin = LaunchAtLogin.isEnabled
         }
+    }
+
+    /// Kích cỡ island: Vừa / Lớn / Rất lớn, chọn bằng menu của macOS.
+    private var scaleRow: some View {
+        HStack(spacing: sc(9)) {
+            SettingIcon(icon: "textformat.size", tint: Color(red: 0.36, green: 0.36, blue: 0.9), isOn: true)
+            Text("Kích cỡ")
+                .font(.system(size: sc(12), weight: .medium))
+                .lineLimit(1)
+            Spacer(minLength: sc(6))
+            PopupPill(text: settings.scaleLabel) {
+                PopupMenu.show(AppSettings.scaleChoices.map { choice in
+                    PopupMenu.Item(title: choice.label, checked: abs(choice.value - settings.islandScale) < 0.001) {
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                            settings.islandScale = choice.value
+                        }
+                    }
+                })
+            }
+            .help("Phóng to cả Dynamic Island, hợp với màn ngoài lớn")
+        }
+        .frame(height: sc(22))
     }
 
     /// Pomodoro: phút tập trung và phút nghỉ, chọn bằng menu của macOS.

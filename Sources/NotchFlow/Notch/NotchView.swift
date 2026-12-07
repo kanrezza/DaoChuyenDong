@@ -56,6 +56,10 @@ struct NotchView: View {
             Button("Thu gọn") { model.forceClose() }
             Button("Thoát NotchFlow") { NSApp.terminate(nil) }
         }
+        // Cài đặt → Kích cỡ: mọi cỡ chữ, khung, khoảng cách đều nhân theo sc(), island được vẽ lại thật ở cỡ mới
+        // nên chữ vẫn nét. Đổi cỡ: các view đọc sc() tự vẽ lại trong chuyển động của Cài đặt (IslandScaleStore);
+        // chữ cùng nội dung thì nội suy cỡ chữ (to dần) thay vì mờ đi rồi hiện lại.
+        .contentTransition(.interpolate)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.locale, Locale(identifier: "vi_VN"))
         .preferredColorScheme(.dark)

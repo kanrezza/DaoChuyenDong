@@ -166,6 +166,14 @@ final class NotchWindowController: NSObject {
                 self?.screensChanged()
             }
         }.store(in: &subscriptions)
+
+        // Đổi Kích cỡ: island tự co giãn (sc() + notch ảo tính theo cỡ). Ở đây chỉ cập nhật vùng rê chuột,
+        // đợi một nhịp vì publisher báo trước khi giá trị được gán.
+        settings.$islandScale.dropFirst().removeDuplicates().sink { [weak self] _ in
+            Task { @MainActor in
+                self?.updateMouse()
+            }
+        }.store(in: &subscriptions)
     }
 
     // MARK: - Phím âm lượng / độ sáng

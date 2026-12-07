@@ -24,6 +24,22 @@ final class AppSettings: ObservableObject {
     @Published var captureEnabled: Bool { didSet { save(captureEnabled, Key.capture) } }
     /// Có màn ngoài thì đặt Dynamic Island ở màn ngoài (cắm cáp tự chuyển sang, rút cáp về MacBook).
     @Published var preferExternalScreen: Bool { didSet { save(preferExternalScreen, Key.externalScreen) } }
+    /// Kích cỡ island: 1 = vừa; lớn hơn thì phóng to đều cả island (chữ vẫn nét).
+    @Published var islandScale: Double {
+        didSet {
+            IslandScaleStore.shared.factor = CGFloat(islandScale)
+            save(islandScale, Key.scale)
+        }
+    }
+
+    /// Các cỡ cho chọn: (hệ số, tên).
+    static let scaleChoices: [(value: Double, label: String)] = [(1.0, "Vừa"), (1.12, "Lớn"), (1.25, "Rất lớn")]
+    /// Cỡ lớn nhất, để cửa sổ của island luôn đủ chỗ mà không phải đổi kích thước khi đổi cỡ.
+    static let maxScale: Double = 1.25
+
+    var scaleLabel: String {
+        Self.scaleChoices.first(where: { abs($0.value - islandScale) < 0.001 })?.label ?? "Vừa"
+    }
     /// Pomodoro: phút tập trung / nghỉ ngắn.
     @Published var focusMinutes: Int { didSet { save(focusMinutes, Key.focus) } }
     @Published var breakMinutes: Int { didSet { save(breakMinutes, Key.breakTime) } }
@@ -41,6 +57,7 @@ final class AppSettings: ObservableObject {
         static let privacy = "settings.privacy"
         static let capture = "settings.capture"
         static let externalScreen = "settings.preferExternalScreen"
+        static let scale = "settings.islandScale"
         static let focus = "settings.focusMinutes"
         static let breakTime = "settings.breakMinutes"
     }
@@ -56,6 +73,10 @@ final class AppSettings: ObservableObject {
         privacyEnabled = defaults.object(forKey: Key.privacy) as? Bool ?? true
         captureEnabled = defaults.object(forKey: Key.capture) as? Bool ?? true
         preferExternalScreen = defaults.object(forKey: Key.externalScreen) as? Bool ?? true
+        let savedScale = defaults.object(forKey: Key.scale) as? Double ?? 1
+        let scale = min(max(savedScale, 1), Self.maxScale)
+        islandScale = scale
+        IslandScaleStore.shared.factor = CGFloat(scale)
         focusMinutes = defaults.object(forKey: Key.focus) as? Int ?? 25
         breakMinutes = defaults.object(forKey: Key.breakTime) as? Int ?? 5
     }
