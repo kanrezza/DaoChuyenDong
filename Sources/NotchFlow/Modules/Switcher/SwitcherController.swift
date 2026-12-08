@@ -29,6 +29,7 @@ final class SwitcherController: NSObject {
 
     func start() {
         guard mainKeys.isEmpty else { return }
+        WindowRecency.shared.start()
         model.onPick = { [weak self] index in
             self?.commit(index: index)
         }
@@ -50,6 +51,7 @@ final class SwitcherController: NSObject {
             hotKeys.unregister(id)
         }
         mainKeys = []
+        WindowRecency.shared.stop()
     }
 
     // MARK: - Mở / chuyển / đóng
@@ -68,6 +70,8 @@ final class SwitcherController: NSObject {
             Permissions.requestAccessibility()
             return
         }
+        // Cửa sổ đang dùng tính là "vừa dùng", để danh sách xếp đúng thứ tự dùng gần nhất.
+        let current = WindowRecency.shared.noteFrontmost()
         let items = WindowCatalog.currentWindows()
         guard !items.isEmpty else { return }
 
@@ -77,7 +81,22 @@ final class SwitcherController: NSObject {
         }
 
         model.items = items
-        model.selected = items.count > 1 ? (forward ? 1 : items.count - 1) : 0
+        // Ô đầu là cửa sổ đang dùng thì bắt đầu ở ô thứ hai (cửa sổ dùng trước đó). App đang dùng không có cửa sổ
+        // (Finder chỉ ở màn hình nền…) thì ô đầu đã là cửa sổ cần về, bắt đầu ở đó.
+        let startsWithCurrent: Bool
+        if let current {
+            startsWithCurrent = items.first?.id == current
+        } else {
+            // Không đọc được cửa sổ focus: đoán theo app đang dùng.
+            startsWithCurrent = items.first.map {
+                $0.pid == NSWorkspace.shared.frontmostApplication?.processIdentifier && !$0.onOtherSpace
+            } ?? false
+        }
+        if items.count > 1 {
+            model.selected = forward ? (startsWithCurrent ? 1 : 0) : items.count - 1
+        } else {
+            model.selected = 0
+        }
         model.hasScreenRecording = Permissions.screenRecording
         model.thumbnails = thumbnailer.cachedImages(for: items.map(\.id))
 

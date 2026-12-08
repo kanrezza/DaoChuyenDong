@@ -5,6 +5,13 @@ import ApplicationServices
 @_silgen_name("_AXUIElementGetWindow")
 private func _AXUIElementGetWindow(_ element: AXUIElement, _ windowID: UnsafeMutablePointer<CGWindowID>) -> AXError
 
+/// Mã cửa sổ (CGWindowID) của một phần tử Accessibility; nil nếu không phải cửa sổ.
+func axWindowID(_ element: AXUIElement) -> CGWindowID? {
+    var windowID: CGWindowID = 0
+    guard _AXUIElementGetWindow(element, &windowID) == .success, windowID != 0 else { return nil }
+    return windowID
+}
+
 struct WindowItem: Identifiable {
     let id: CGWindowID
     let pid: pid_t
@@ -27,8 +34,9 @@ enum WindowCatalog {
     /// Số cửa sổ tối đa hiện trong bảng (5 cột × 4 hàng).
     static let maxItems = 20
 
-    /// Cửa sổ ở Space hiện tại trước (theo thứ tự trước–sau, dùng gần nhất đứng đầu),
-    /// rồi cửa sổ ở Space khác (kể cả app đang toàn màn hình), cửa sổ đã thu nhỏ xếp cuối.
+    /// Xếp theo lần dùng gần nhất (WindowRecency), kể cả cửa sổ ở Space khác / app đang toàn màn hình,
+    /// để ⌥Tab nhanh luôn về đúng cửa sổ vừa dùng trước đó. Cửa sổ chưa dùng từ lúc mở NotchFlow xếp sau:
+    /// Space hiện tại theo thứ tự trước–sau, rồi Space khác. Cửa sổ đã thu nhỏ xếp cuối.
     static func currentWindows() -> [WindowItem] {
         let myPID = ProcessInfo.processInfo.processIdentifier
         _ = SpaceSupport.logStatusOnce
@@ -58,8 +66,7 @@ enum WindowCatalog {
             let appName = app.localizedName ?? ""
             for window in windows {
                 guard (copyAttribute(window, kAXSubroleAttribute) as? String) == (kAXStandardWindowSubrole as String) else { continue }
-                var windowID: CGWindowID = 0
-                guard _AXUIElementGetWindow(window, &windowID) == .success, windowID != 0 else { continue }
+                guard let windowID = axWindowID(window) else { continue }
                 let isMinimized = (copyAttribute(window, kAXMinimizedAttribute) as? Bool) ?? false
                 let title = (copyAttribute(window, kAXTitleAttribute) as? String) ?? ""
                 let item = WindowItem(id: windowID,
@@ -91,7 +98,20 @@ enum WindowCatalog {
         otherSpaces += windowsOnOtherSpaces(excluding: known, myPID: myPID)
         NSLog("NotchFlow: chuyển cửa sổ: %ld đang hiện, %ld ở Space khác, %ld thu nhỏ (trong đó %ld lấy từ Dock)",
               visible.count, otherSpaces.count, minimized.count, fromDock.count)
-        return Array((visible + otherSpaces + minimized).prefix(maxItems))
+        return Array((byRecency(visible + otherSpaces) + minimized).prefix(maxItems))
+    }
+
+    /// Cửa sổ đã dùng từ lúc mở NotchFlow: dùng gần nhất đứng đầu. Cửa sổ chưa dùng giữ thứ tự sẵn có, xếp sau.
+    private static func byRecency(_ items: [WindowItem]) -> [WindowItem] {
+        let rank = WindowRecency.shared.ranks()
+        return items.enumerated().sorted { a, b in
+            switch (rank[a.element.id], rank[b.element.id]) {
+            case let (x?, y?): return x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return a.offset < b.offset
+            }
+        }.map(\.element)
     }
 
     /// Cửa sổ thật ở Space khác mà Accessibility không trả về: lớp 0, đủ lớn, không hiện trên màn hình,
