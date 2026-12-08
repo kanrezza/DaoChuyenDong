@@ -48,7 +48,7 @@ final class NotchWindowController: NSObject {
             self?.updateMouse()
         }
         fullscreen.onChange = { [weak self] isFullscreen in
-            self?.setHiddenForFullscreen(isFullscreen)
+            self?.fullscreenChanged(isFullscreen)
         }
         NotificationCenter.default.addObserver(self,
                                                selector: #selector(screensChanged),
@@ -290,15 +290,16 @@ final class NotchWindowController: NSObject {
         }
     }
 
-    private func setHiddenForFullscreen(_ isFullscreen: Bool) {
-        if isFullscreen {
+    /// Toàn màn hình (xem YouTube, app toàn màn hình): island KHÔNG ẩn hẳn nữa, vì NotchFlow đã nhận phím âm lượng /
+    /// độ sáng nên ẩn đi thì bấm phím không thấy gì.
+    /// - MacBook có notch: giữ nguyên island (macOS để dải đen quanh notch khi toàn màn hình, island nằm trên đó).
+    /// - Màn ngoài (notch ảo): lúc thu gọn thì ẩn và rê chuột không mở, để không che video; HUD, báo pin, tải xong… vẫn hiện.
+    private func fullscreenChanged(_ isFullscreen: Bool) {
+        if isFullscreen && !model.geometry.hasNotch {
             model.forceClose()
-            mouseInside = false
-            panel.ignoresMouseEvents = true
-            panel.orderOut(nil)
-        } else {
-            panel.orderFrontRegardless()
-            updateMouse()
         }
+        model.setFullscreen(isFullscreen)
+        panel.orderFrontRegardless()
+        updateMouse()
     }
 }

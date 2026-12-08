@@ -75,6 +75,8 @@ final class NotchViewModel: ObservableObject {
     @Published private(set) var hud: HUDInfo?
     /// Thông báo thiết bị ở hai cánh (cắm sạc, tai nghe), tự thu lại sau vài giây.
     @Published private(set) var activity: IslandActivity?
+    /// Màn đặt island đang ở Space toàn màn hình.
+    @Published private(set) var fullscreen = false
     private var activityTask: Task<Void, Never>?
 
     /// Sức khỏe máy: chỉ đo khi island đang mở.
@@ -228,12 +230,27 @@ final class NotchViewModel: ObservableObject {
     /// Vùng nhận chuột của island ở trạng thái đang có, theo toạ độ màn hình.
     /// bodySize đã tính theo Kích cỡ nên vùng này to theo luôn.
     func hotZone(for state: NotchState) -> CGRect {
+        // Ẩn lúc toàn màn hình trên màn ngoài: rê chuột lên mép trên video không mở island.
+        if state == .closed && hidesWhenClosed {
+            return .null
+        }
         let size = bodySize(for: state)
         let pad: CGFloat = state == .closed ? 2 : 6
         return CGRect(x: geometry.centerX - size.width / 2 - pad,
                       y: geometry.topY - size.height - pad,
                       width: size.width + pad * 2,
                       height: size.height + pad + 2)
+    }
+
+    /// Toàn màn hình trên màn không có notch thật: island thu gọn ẩn đi (không có dải đen quanh notch như MacBook
+    /// để nằm lên, hiện ra sẽ che video). HUD, thông báo vẫn hiện như thường.
+    var hidesWhenClosed: Bool {
+        fullscreen && !geometry.hasNotch
+    }
+
+    func setFullscreen(_ value: Bool) {
+        guard fullscreen != value else { return }
+        fullscreen = value
     }
 
     // MARK: - Chuột
