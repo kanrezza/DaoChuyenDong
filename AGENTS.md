@@ -32,7 +32,10 @@ Sources/NotchFlow/
     MacHealth/  CPU, RAM, pin, SSD (chỉ đo khi island mở)
     Switcher/   chuyển cửa sổ ⌥Tab: liệt kê qua Accessibility, ảnh qua ScreenCaptureKit; cửa sổ ở Space khác
                 (kể cả app toàn màn hình) qua WindowServer + SLSCopySpacesForWindows, chuyển tới bằng
-                _SLPSSetFrontProcessWithOptions (Spaces.swift, cách của AltTab/yabai)
+                _SLPSSetFrontProcessWithOptions (Spaces.swift, cách của AltTab/yabai) + AXRaise, kiểm tra lại và
+                thử lại tối đa 3 lần; KHÔNG dùng NSRunningApplication.activate() (macOS 14+ hay lờ đi khi app chạy nền gọi).
+                Thứ tự = dùng gần nhất (WindowRecency.swift: đổi app/Space + AXObserver focus của app trước mặt),
+                không phải thứ tự trước–sau của WindowServer (cái đó xếp cửa sổ ở Space toàn màn hình xuống cuối).
     Pomodoro/   25/5/15 phút, cánh trái khi thu gọn, thông báo khi hết giờ
     KeepAwake/  giữ máy thức (thay Amphetamine), cánh phải khi thu gọn, tự tắt khi pin < 20%
     Shelf/      kệ file: kéo thả vào notch, chỉ lưu đường dẫn (shelf.json), kéo ra app khác
@@ -101,11 +104,14 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 
 - [ ] Rê chuột vào notch: sau ~0,1 giây mở xem nhanh.
 - [ ] Bấm vào: mở rộng. Rời chuột: thu lại sau ~0,35 giây.
-- [ ] Mở một app hoặc video toàn màn hình: notch ẩn; thoát toàn màn hình: hiện lại.
+- [ ] Video/app toàn màn hình trên MacBook: island vẫn ở notch (dải đen), bấm âm lượng thấy HUD.
+      Trên màn ngoài: thu gọn thì ẩn, rê chuột mép trên không mở, nhưng bấm âm lượng / cắm sạc / tải xong vẫn hiện.
+      Cửa sổ phóng to kín màn (menu bar tự ẩn) KHÔNG tính là toàn màn hình (hỏi loại Space, SLSSpaceGetType == 4).
 - [ ] Cắm/rút màn ngoài: notch vẫn đúng chỗ trên màn tích hợp.
 - [ ] Chuột phải vào notch: có menu Thu gọn và Thoát.
 - [ ] Activity Monitor: RAM trong ngân sách, CPU ~0% khi thu gọn.
 - [ ] ⌥Tab: hiện lưới cửa sổ, Tab/⇧Tab/mũi tên đổi ô, nhả ⌥ là chuyển đúng cửa sổ; bấm nhanh ⌥Tab là về cửa sổ trước.
+- [ ] Finder → Claude → bấm nhanh ⌥Tab: về Finder. Brave toàn màn hình → Claude → bấm nhanh ⌥Tab: về Brave.
 - [ ] Trong bảng: W đóng cửa sổ, M thu nhỏ, Q thoát app, Esc huỷ; app đang dùng không bị mất focus khi huỷ.
 - [ ] Brave toàn màn hình (cả YouTube toàn màn hình): ⌥Tab vẫn thấy đủ cửa sổ ở bàn làm việc; chọn một cái thì
       macOS chuyển đúng sang Space đó; từ bàn làm việc ⌥Tab cũng thấy và quay lại được Brave toàn màn hình.
