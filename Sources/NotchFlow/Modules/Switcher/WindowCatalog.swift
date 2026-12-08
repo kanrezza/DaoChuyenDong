@@ -220,53 +220,104 @@ enum WindowCatalog {
 
     // MARK: - Hành động
 
+    /// Lần chuyển hiện tại: bấm ⌥Tab lần mới thì bỏ các lần thử lại của lần trước.
+    private static var focusGeneration = 0
+
     /// Đưa đúng cửa sổ này lên trước (mở lại nếu đang thu nhỏ) và chuyển sang app của nó.
     static func focus(_ item: WindowItem) {
+        focusGeneration += 1
+        let generation = focusGeneration
         if item.viaDock, let element = item.element {
             // Giống người dùng bấm vào ô cửa sổ trong Dock: macOS tự mở lại và chuyển sang app.
             AXUIElementPerformAction(element, kAXPressAction as CFString)
             return
         }
         let app = NSRunningApplication(processIdentifier: item.pid)
-        if item.onOtherSpace {
-            // Ở Space khác / app đang ẩn: nhờ WindowServer đưa đúng cửa sổ lên, macOS tự chuyển Space.
+        if app?.isHidden == true {
             app?.unhide()
-            if !SpaceSupport.focus(windowID: item.id, pid: item.pid) {
-                app?.activate(options: [.activateAllWindows])
-            }
-            if item.element != nil {
-                // Có phần tử Accessibility (app đang ẩn): đợi chuyển xong rồi đưa lên trước cho chắc.
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 250_000_000)
-                    raise(item)
-                }
-            }
-            return
         }
         if item.isMinimized, let element = item.element {
-            // Cửa sổ đang ở Dock: chuyển sang app trước, bỏ thu nhỏ, rồi đợi hiệu ứng bung ra
-            // xong mới đưa lên trước. Nếu đưa lên ngay, macOS thường bỏ qua lệnh.
-            app?.unhide()
-            app?.activate(options: [])
+            // Cửa sổ đang ở Dock: bỏ thu nhỏ, đợi hiệu ứng bung ra xong mới đưa lên trước
+            // (đưa lên ngay thì macOS thường bỏ qua lệnh).
             AXUIElementSetAttributeValue(element, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 300_000_000)
-                raise(item)
+                guard generation == focusGeneration else { return }
+                bringForward(item, attempt: 1, generation: generation)
             }
             return
         }
-        raise(item)
+        bringForward(item, attempt: 1, generation: generation)
     }
 
-    private static func raise(_ item: WindowItem) {
-        if let element = item.element {
-            AXUIElementPerformAction(element, kAXRaiseAction as CFString)
-            AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue)
-            AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    /// Cách AltTab làm: nhờ WindowServer (SkyLight) đưa đúng cửa sổ này lên và làm nó thành cửa sổ chính
+    /// (macOS tự chuyển sang Space của nó, kể cả Space toàn màn hình), rồi Accessibility đưa nó lên đầu trong app.
+    /// Không dùng NSRunningApplication.activate(): từ macOS 14 app chạy nền gọi thì macOS hay lờ đi.
+    ///
+    /// Sau đó kiểm tra lại. Chuyển sang app toàn màn hình ở Space khác đôi khi không ăn ngay (macOS đang chạy
+    /// hiệu ứng chuyển Space hoặc trả về cửa sổ khác của app), nên thử lại, tối đa 3 lần.
+    private static func bringForward(_ item: WindowItem, attempt: Int, generation: Int) {
+        let viaSkyLight = SpaceSupport.focus(windowID: item.id, pid: item.pid)
+        if let element = item.element ?? findElement(of: item) {
+            raise(element)
         }
-        let axApp = AXUIElementCreateApplication(item.pid)
+        if !viaSkyLight {
+            makeFrontmost(item.pid)
+        }
+        // Đổi Space có hiệu ứng trượt; cùng Space thì gần như tức thì.
+        let wait: UInt64 = item.onOtherSpace ? 450_000_000 : 200_000_000
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: wait)
+            guard generation == focusGeneration else { return }
+            if isFocused(item) {
+                if attempt > 1 {
+                    NSLog("NotchFlow: ⌥Tab: tới được %@ ở lần thử %ld", item.appName, attempt)
+                }
+                return
+            }
+            let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"
+            guard attempt < 3 else {
+                NSLog("NotchFlow: ⌥Tab: không chuyển được tới %@ (cửa sổ %u, Space khác: %@), đang ở %@",
+                      item.appName, item.id, item.onOtherSpace ? "có" : "không", front)
+                return
+            }
+            NSLog("NotchFlow: ⌥Tab: chưa tới %@ (đang ở %@), thử lại lần %ld", item.appName, front, attempt + 1)
+            bringForward(item, attempt: attempt + 1, generation: generation)
+        }
+    }
+
+    /// Cửa sổ đã ở trước mặt chưa: đúng app đang dùng và đúng cửa sổ đang focus.
+    private static func isFocused(_ item: WindowItem) -> Bool {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == item.pid else { return false }
+        let app = AXUIElementCreateApplication(item.pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        guard let focused = copyAttribute(app, kAXFocusedWindowAttribute),
+              CFGetTypeID(focused) == AXUIElementGetTypeID() else {
+            // Không đọc được cửa sổ focus: đúng app là đủ.
+            return true
+        }
+        return axWindowID(focused as! AXUIElement) == item.id
+    }
+
+    /// Phần tử Accessibility của cửa sổ (chỉ thấy được khi cửa sổ ở Space hiện tại, ví dụ sau khi đã chuyển Space).
+    private static func findElement(of item: WindowItem) -> AXUIElement? {
+        let app = AXUIElementCreateApplication(item.pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        guard let windows = copyAttribute(app, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
+        return windows.first { axWindowID($0) == item.id }
+    }
+
+    private static func raise(_ element: AXUIElement) {
+        AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+        AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue)
+        AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    }
+
+    /// Dự phòng khi bản macOS này không có hàm SkyLight.
+    private static func makeFrontmost(_ pid: pid_t) {
+        let axApp = AXUIElementCreateApplication(pid)
         AXUIElementSetAttributeValue(axApp, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-        NSRunningApplication(processIdentifier: item.pid)?.activate(options: [])
+        NSRunningApplication(processIdentifier: pid)?.activate(options: [])
     }
 
     /// Bấm nút đóng (đỏ) của cửa sổ, như người dùng tự bấm: app vẫn hỏi lưu nếu cần.
