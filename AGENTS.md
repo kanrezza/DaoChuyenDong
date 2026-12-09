@@ -1,10 +1,8 @@
 # Đảo Chuyển Động (DaoChuyenDong): quy tắc chung cho Claude Code và Codex
 
 Đảo Chuyển Động là Dynamic Island cho MacBook Air M2 (màn có notch), viết bằng Swift (SwiftUI + AppKit).
-Trước đây tên NotchFlow (mã app `local.notchflow.app`). Từ khi đổi tên: mã app `local.daochuyendong.app`, file app
-`DaoChuyenDong.app`, tên hiện ra "Đảo Chuyển Động". Lần đầu chạy, `RenameMigration` chép Cài đặt và kệ file của
-bản cũ sang; `dev.sh run` tự gỡ `/Applications/NotchFlow.app`. Quyền (Trợ năng, Ghi màn hình…) gắn với mã app nên
-phải cấp lại một lần. Thư mục dự án trên BIWIN vẫn tên `NotchFlow`, repo GitHub là `kanrezza/DaoChuyenDong`.
+Mã app `local.daochuyendong.app`, file app `DaoChuyenDong.app`, tên hiện ra "Đảo Chuyển Động".
+Repo GitHub: `kanrezza/DaoChuyenDong`.
 Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 
 ## Build và chạy
@@ -21,7 +19,7 @@ Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 - Log: dùng `NSLog` như thường, nhưng trong module này nó là hàm riêng (System/Log.swift) ghi qua `Logger`
   công khai, vì macOS mới giấu nội dung NSLog thành `<private>`. Xem:
   `log stream --style compact --predicate 'subsystem == "local.daochuyendong.app"'`.
-- Ký app: chạy một lần `bash scripts/make-cert.sh` để có chứng chỉ "DaoChuyenDong Dev" (chứng chỉ cũ "NotchFlow Dev" vẫn được dùng nếu có). Chữ ký ổn định nên macOS
+- Ký app: chạy một lần `bash scripts/make-cert.sh` để có chứng chỉ "DaoChuyenDong Dev". Chữ ký ổn định nên macOS
   giữ quyền Trợ năng / Ghi màn hình qua các lần build (ký ad-hoc thì phải cấp lại mỗi lần).
 
 ## Cấu trúc
