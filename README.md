@@ -77,6 +77,21 @@ tải xong file… Một app khoảng 2,6 MB thay cho nhiều tiện ích riêng
 
 ## Cài đặt
 
+### Cài bản dựng sẵn
+
+Không cần build hay cài công cụ gì:
+
+1. Tải file `DaoChuyenDong-x.y.z.zip` ở mục [Releases](https://github.com/kanrezza/DaoChuyenDong/releases)
+   (hoặc file được gửi cho bạn), giải nén rồi kéo `DaoChuyenDong.app` vào thư mục **Ứng dụng**.
+2. Mở app. App không phát hành qua App Store nên lần đầu macOS sẽ chặn: vào **Cài đặt hệ thống →
+   Quyền riêng tư & Bảo mật**, kéo xuống dưới, bấm **Vẫn mở** rồi xác nhận.
+3. Cấp quyền khi app hỏi: **Trợ năng** cho ⌥Tab và phím âm lượng/độ sáng, **Ghi màn hình** cho ảnh xem trước
+   (xem [Quyền hệ thống](#quyền-hệ-thống)).
+
+Có bản mới thì tải về và thay app cũ, quyền đã cấp vẫn được giữ.
+
+### Build từ mã nguồn
+
 ```bash
 git clone https://github.com/kanrezza/DaoChuyenDong.git
 cd DaoChuyenDong
@@ -85,6 +100,8 @@ bash scripts/dev.sh run     # build, cài vào /Applications rồi mở
 ```
 
 Lần đầu chạy từ `/Applications`, app tự bật **Mở cùng macOS** (tắt được trong Cài đặt).
+
+Đóng gói bản dựng sẵn để gửi người khác: `bash scripts/dev.sh release` (ra file `build/DaoChuyenDong-<phiên bản>.zip`).
 
 Nếu đang dùng AltTab, Amphetamine, BetterDisplay hay MonitorControl, nên tắt các app này: chúng cũng giành ⌥Tab và phím độ sáng.
 
