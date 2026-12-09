@@ -48,7 +48,7 @@ audit() {
     return 0
   fi
   local tmp found=0 before after who
-  tmp="$(mktemp "${TMPDIR:-/tmp}/notchflow-audit.XXXXXX")"
+  tmp="$(mktemp "${TMPDIR:-/tmp}/daochuyendong-audit.XXXXXX")"
   while read -r c; do
     git show -s --format=%B "$c" > "$tmp"
     before=$(grep -cv '^[[:space:]]*$' "$tmp" || true)

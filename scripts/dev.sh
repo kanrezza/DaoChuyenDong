@@ -1,9 +1,9 @@
 #!/bin/bash
-# Lệnh làm việc hằng ngày với NotchFlow.
+# Lệnh làm việc hằng ngày với Đảo Chuyển Động (DaoChuyenDong).
 #   bash scripts/dev.sh build             build Debug để kiểm tra lỗi biên dịch
 #   bash scripts/dev.sh run               build Release, cài vào /Applications (ổ trong) rồi mở từ đó,
-#                                         nên rút ổ BIWIN ra NotchFlow vẫn chạy (install là tên khác của run)
-#   bash scripts/dev.sh try               build rồi mở thẳng build/NotchFlow.app trên BIWIN, không cài
+#                                         nên rút ổ BIWIN ra app vẫn chạy (install là tên khác của run)
+#   bash scripts/dev.sh try               build rồi mở thẳng build/DaoChuyenDong.app trên BIWIN, không cài
 #   bash scripts/dev.sh stop              tắt app
 #   bash scripts/dev.sh clean             xoá thư mục build trong dự án (.build, build)
 #   bash scripts/dev.sh commit "nội dung" commit mọi thay đổi, chỉ mang tên bạn (không ghi công AI)
@@ -12,8 +12,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP=NotchFlow
+APP=DaoChuyenDong
 BUNDLE="build/$APP.app"
+# Tên cũ trước khi đổi tên: tắt và gỡ bản cũ khi cài bản mới, để không chạy hai island cùng lúc.
+OLD_APP=NotchFlow
+
+remove_old_app() {
+  pkill -x "$OLD_APP" || true
+  if [ -d "/Applications/$OLD_APP.app" ]; then
+    rm -rf "/Applications/$OLD_APP.app" "build/$OLD_APP.app"
+    echo "Đã gỡ bản cũ /Applications/$OLD_APP.app (Cài đặt và kệ file được app mới tự chép sang)."
+  fi
+}
 
 # Hook commit-msg: chạy cho MỌI commit, kể cả commit do Claude Code hay Codex tạo.
 install_hooks() {
@@ -44,6 +54,7 @@ case "${1:-run}" in
   run|install)
     # App chạy từ ổ trong: rút BIWIN ra vẫn dùng được, và mở cùng macOS được.
     bash scripts/bundle.sh
+    remove_old_app
     pkill -x "$APP" || true
     rm -rf "/Applications/$APP.app"
     ditto "$BUNDLE" "/Applications/$APP.app"
@@ -52,11 +63,13 @@ case "${1:-run}" in
     ;;
   try)
     bash scripts/bundle.sh
+    pkill -x "$OLD_APP" || true
     pkill -x "$APP" || true
     open "$BUNDLE"
     ;;
   stop)
     pkill -x "$APP" || true
+    pkill -x "$OLD_APP" || true
     ;;
   clean)
     rm -rf .build build
@@ -79,7 +92,7 @@ case "${1:-run}" in
       exit 1
     fi
     bash scripts/no-ai.sh check-ident
-    msg="$(mktemp "${TMPDIR:-/tmp}/notchflow-msg.XXXXXX")"
+    msg="$(mktemp "${TMPDIR:-/tmp}/daochuyendong-msg.XXXXXX")"
     printf '%s\n' "$*" > "$msg"
     bash scripts/no-ai.sh strip "$msg"
     git add -A

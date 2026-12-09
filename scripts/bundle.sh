@@ -1,17 +1,17 @@
 #!/bin/bash
-# Build bản Release rồi đóng gói thành build/NotchFlow.app.
+# Build bản Release rồi đóng gói thành build/DaoChuyenDong.app.
 # Chỉ cần Command Line Tools (xcode-select --install), không cần Xcode.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP=NotchFlow
+APP=DaoChuyenDong
 OUT="build/$APP.app"
 
 swift build -c release --arch arm64 --product "$APP"
-# Trợ giúp "Đang phát" (thư viện để /usr/bin/perl nạp, xem Sources/NotchFlowMedia).
-swift build -c release --arch arm64 --product NotchFlowMedia
+# Trợ giúp "Đang phát" (thư viện để /usr/bin/perl nạp, xem Sources/DaoChuyenDongMedia).
+swift build -c release --arch arm64 --product DaoChuyenDongMedia
 BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
-MEDIA_LIB="libNotchFlowMedia.dylib"
+MEDIA_LIB="libDaoChuyenDongMedia.dylib"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources" "$OUT/Contents/Frameworks"
@@ -19,12 +19,15 @@ cp "$BIN_DIR/$APP" "$OUT/Contents/MacOS/$APP"
 cp "$BIN_DIR/$MEDIA_LIB" "$OUT/Contents/Frameworks/$MEDIA_LIB"
 cp Support/Info.plist "$OUT/Contents/Info.plist"
 
-# Chọn chữ ký: SIGN_ID (nếu đặt) → chứng chỉ "NotchFlow Dev" (tạo bằng scripts/make-cert.sh)
-# → Apple Development → ad-hoc. Chữ ký ổn định giúp macOS giữ quyền Trợ năng / Ghi màn hình qua các lần build.
+# Chọn chữ ký: SIGN_ID (nếu đặt) → chứng chỉ "DaoChuyenDong Dev" (tạo bằng scripts/make-cert.sh)
+# → chứng chỉ cũ "NotchFlow Dev" (từ trước khi đổi tên, vẫn dùng được) → Apple Development → ad-hoc.
+# Chữ ký ổn định giúp macOS giữ quyền Trợ năng / Ghi màn hình qua các lần build.
 IDENTITY="${SIGN_ID:-}"
-if [ -z "$IDENTITY" ] && security find-identity -p codesigning 2>/dev/null | grep -q '"NotchFlow Dev"'; then
-  IDENTITY="NotchFlow Dev"
-fi
+for NAME in "DaoChuyenDong Dev" "NotchFlow Dev"; do
+  if [ -z "$IDENTITY" ] && security find-identity -p codesigning 2>/dev/null | grep -q "\"$NAME\""; then
+    IDENTITY="$NAME"
+  fi
+done
 if [ -z "$IDENTITY" ]; then
   IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/{print $2; exit}' || true)"
 fi

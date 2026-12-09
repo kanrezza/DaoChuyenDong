@@ -5,13 +5,13 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>vi</string>
 	<key>CFBundleExecutable</key>
-	<string>NotchFlow</string>
+	<string>DaoChuyenDong</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.notchflow.app</string>
+	<string>local.daochuyendong.app</string>
 	<key>CFBundleName</key>
-	<string>NotchFlow</string>
+	<string>Đảo Chuyển Động</string>
 	<key>CFBundleDisplayName</key>
-	<string>NotchFlow</string>
+	<string>Đảo Chuyển Động</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -25,12 +25,12 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>NotchFlow hiện tên và pin tai nghe Bluetooth trên notch khi bạn kết nối. Mọi thứ xử lý trong máy.</string>
+	<string>Đảo Chuyển Động hiện tên và pin tai nghe Bluetooth trên notch khi bạn kết nối. Mọi thứ xử lý trong máy.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>NotchFlow hiện ảnh vừa chụp màn hình (macOS lưu ở Màn hình nền) trên notch để bạn kéo vào app khác. NotchFlow chỉ đọc ảnh vừa chụp.</string>
+	<string>Đảo Chuyển Động hiện ảnh vừa chụp màn hình (macOS lưu ở Màn hình nền) trên notch để bạn kéo vào app khác. Đảo Chuyển Động chỉ đọc ảnh vừa chụp.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>NotchFlow hiện ảnh vừa chụp màn hình trên notch nếu bạn đặt nơi lưu ảnh chụp trong Tài liệu.</string>
+	<string>Đảo Chuyển Động hiện ảnh vừa chụp màn hình trên notch nếu bạn đặt nơi lưu ảnh chụp trong Tài liệu.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>NotchFlow báo trên notch khi một file trong thư mục Tải về vừa tải xong. NotchFlow chỉ xem tên file, không đọc nội dung.</string>
+	<string>Đảo Chuyển Động báo trên notch khi một file trong thư mục Tải về vừa tải xong. Đảo Chuyển Động chỉ xem tên file, không đọc nội dung.</string>
 </dict>
 </plist>
