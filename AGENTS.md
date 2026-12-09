@@ -1,6 +1,10 @@
-# NotchFlow: quy tắc chung cho Claude Code và Codex
+# Đảo Chuyển Động (DaoChuyenDong): quy tắc chung cho Claude Code và Codex
 
-NotchFlow là Dynamic Island cho MacBook Air M2 (màn có notch), viết bằng Swift (SwiftUI + AppKit).
+Đảo Chuyển Động là Dynamic Island cho MacBook Air M2 (màn có notch), viết bằng Swift (SwiftUI + AppKit).
+Trước đây tên NotchFlow (mã app `local.notchflow.app`). Từ khi đổi tên: mã app `local.daochuyendong.app`, file app
+`DaoChuyenDong.app`, tên hiện ra "Đảo Chuyển Động". Lần đầu chạy, `RenameMigration` chép Cài đặt và kệ file của
+bản cũ sang; `dev.sh run` tự gỡ `/Applications/NotchFlow.app`. Quyền (Trợ năng, Ghi màn hình…) gắn với mã app nên
+phải cấp lại một lần. Thư mục dự án trên BIWIN vẫn tên `NotchFlow`, repo GitHub là `kanrezza/DaoChuyenDong`.
 Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 
 ## Build và chạy
@@ -9,21 +13,21 @@ Thiết kế: https://claude.ai/artifact/YE8MpimdjRD55mm896uuEs
 - `bash scripts/dev.sh build`: build Debug, dùng để kiểm tra lỗi biên dịch.
 - `bash scripts/dev.sh run`: build Release, đóng gói, cài vào `/Applications` (ổ trong) rồi mở từ đó.
   Lần đầu chạy từ `/Applications` app tự bật "Mở cùng macOS" (tắt được ở menu chuột phải).
-- `bash scripts/dev.sh try`: mở thẳng `build/NotchFlow.app` trên BIWIN để thử nhanh, không cài.
-- `bash scripts/dev.sh stop`: tắt app. Hoặc chuột phải vào notch → Thoát NotchFlow.
+- `bash scripts/dev.sh try`: mở thẳng `build/DaoChuyenDong.app` trên BIWIN để thử nhanh, không cài.
+- `bash scripts/dev.sh stop`: tắt app. Hoặc chuột phải vào notch → Thoát Đảo Chuyển Động.
 - Mã nguồn và thư mục build (`.build/`, `build/`) nằm trên ổ BIWIN. Chỉ file `.app` cuối cùng được chép vào ổ trong.
 - Hàm riêng của macOS (SkyLight, DisplayServices, IOAVService, _AXUIElementGetWindow) luôn tìm lúc chạy qua
   `DynamicSymbol` hoặc khai báo yếu; thiếu hàm thì tính năng đó tự tắt, không được làm app lỗi.
 - Log: dùng `NSLog` như thường, nhưng trong module này nó là hàm riêng (System/Log.swift) ghi qua `Logger`
   công khai, vì macOS mới giấu nội dung NSLog thành `<private>`. Xem:
-  `log stream --style compact --predicate 'subsystem == "local.notchflow.app"'`.
-- Ký app: chạy một lần `bash scripts/make-cert.sh` để có chứng chỉ "NotchFlow Dev". Chữ ký ổn định nên macOS
+  `log stream --style compact --predicate 'subsystem == "local.daochuyendong.app"'`.
+- Ký app: chạy một lần `bash scripts/make-cert.sh` để có chứng chỉ "DaoChuyenDong Dev" (chứng chỉ cũ "NotchFlow Dev" vẫn được dùng nếu có). Chữ ký ổn định nên macOS
   giữ quyền Trợ năng / Ghi màn hình qua các lần build (ký ad-hoc thì phải cấp lại mỗi lần).
 
 ## Cấu trúc
 
 ```
-Sources/NotchFlow/
+Sources/DaoChuyenDong/
   App/       điểm vào, AppDelegate
   Notch/     cửa sổ notch (NotchGeometry.targetScreen chọn màn theo "Ưu tiên màn ngoài"; màn không notch vẽ notch ảo): đo notch, hình, trạng thái, giao diện
   System/    theo dõi hệ thống: toàn màn hình, phím tắt (Carbon), quyền hệ thống, cảnh báo Spotless (watch.jsonl),
@@ -57,7 +61,7 @@ Sources/NotchFlow/
                 đang quay màn hình (KVO runningApplications; chỉ khi screencaptureui chạy mới xem mỗi giây: ô của nó
                 trên menu bar qua AXExtrasMenuBar — dấu hiệu chính đã thử trên macOS 26; cửa sổ tầng 25 và cờ -v của
                 screencapture chỉ là dự phòng, ở chế độ ⌘⇧5 screencapture chạy "-pdiU" không có -v)
-Sources/NotchFlowMedia/
+Sources/DaoChuyenDongMedia/
              thư viện ObjC để /usr/bin/perl nạp (app không liên kết): đọc MediaRemote, in JSON ra stdout,
              nhận lệnh qua stdin. Từ macOS 15.4 chỉ tiến trình của Apple đọc được MediaRemote, nên phải đi đường này.
 Support/     Info.plist
@@ -128,7 +132,7 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 - [ ] Phát nhạc (Spotify, Apple Music, YouTube trong Brave): hai cánh hiện bìa đĩa + sóng nhạc; dừng ~20 giây thì thu.
 - [ ] Rê chuột khi có nhạc: tên bài + ba nút; bấm phát/dừng, bài tiếp/trước đúng app đang phát.
 - [ ] Tab Chính khi có nhạc: mục Đang phát, kéo thanh tiến độ để tua; bấm "Đang phát · app" mở app đó.
-- [ ] Thoát NotchFlow: tiến trình perl của phần Nhạc cũng tự thoát (`pgrep -fl notchflow_media`).
+- [ ] Thoát Đảo Chuyển Động: tiến trình perl của phần Nhạc cũng tự thoát (`pgrep -fl daochuyendong_media`).
 - [ ] Cắm sạc: hai cánh hiện "⚡ Đang sạc · 91%" ~2,5 giây rồi thu; rút sạc thì không hiện gì.
 - [ ] Kết nối AirPods: hiện tên + % pin (tai yếu hơn) ~3,5 giây; chuột/bàn phím Bluetooth thì không hiện.
 - [ ] Pin tụt qua 20% rồi 10% khi chạy pin: mỗi ngưỡng báo đỏ một lần; cắm sạc rồi rút thì tính lại từ đầu.
@@ -137,7 +141,7 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 - [ ] Mở FaceTime/Zoom/Meet: cánh báo "● Camera" / "● Micro · tên app" ~3 giây, sau đó chấm nhỏ ở cánh phải
       tới khi tắt; "Hey Siri" luôn nghe thì không bật chấm.
 - [ ] ⌘⇧5 quay màn hình: cánh trái chấm đỏ + thời gian; rê chuột có nút Dừng (⌘⌃⎋). Không đúng thì xem log
-      "NotchFlow quay màn hình" để chỉnh điều kiện nhận nút Dừng trên menu bar.
+      "quay màn hình" để chỉnh điều kiện nhận nút Dừng trên menu bar.
 - [ ] ⌘⇧4 chụp: notch hiện ảnh nhỏ (chậm ~5 giây nếu bật "Hiện ảnh thu nhỏ nổi" của macOS); kéo ảnh vào app
       khác được; Chép rồi ⌘V vào chat ra ảnh.
 - [ ] Cắm màn 2K (Cài đặt → "Ưu tiên màn ngoài" bật): island chuyển sang giữa mép trên màn 2K, có notch ảo đen
@@ -165,4 +169,4 @@ scripts/     dev.sh: lệnh hằng ngày; bundle.sh: đóng gói .app và ký; n
 ## Liên kết với Spotless Mac
 
 Spotless ghi cảnh báo vào `~/Library/Application Support/DonMac/watch.jsonl` và số liệu vào `metrics.jsonl`.
-NotchFlow chỉ đọc các file này, không gọi Python định kỳ. Định dạng sẽ có trường `"v"` để hai bên không vỡ khi đổi.
+Đảo Chuyển Động chỉ đọc các file này, không gọi Python định kỳ. Định dạng sẽ có trường `"v"` để hai bên không vỡ khi đổi.

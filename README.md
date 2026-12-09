@@ -1,6 +1,7 @@
-# NotchFlow
+# Đảo Chuyển Động
 
-Dynamic Island cho MacBook có notch. Nhẹ, chạy cục bộ, giao diện tiếng Việt.
+Dynamic Island cho MacBook có notch (và cả màn ngoài). Nhẹ, chạy hoàn toàn trên máy, giao diện tiếng Việt.
+Thay được AltTab, Amphetamine và phần lớn BetterDisplay. Trước đây tên NotchFlow.
 
 ## Yêu cầu
 
@@ -10,8 +11,8 @@ Dynamic Island cho MacBook có notch. Nhẹ, chạy cục bộ, giao diện ti�
 ## Dùng
 
 ```bash
-bash scripts/dev.sh run       # build, đóng gói và chạy thử
-bash scripts/dev.sh install   # chép vào /Applications rồi mở
+bash scripts/dev.sh run       # build, đóng gói, cài vào /Applications rồi mở
+bash scripts/dev.sh try       # build rồi mở thẳng bản trong thư mục build, không cài
 bash scripts/dev.sh stop      # tắt app
 bash scripts/dev.sh commit "nội dung"   # commit chỉ mang tên bạn, không ghi công AI
 bash scripts/dev.sh audit     # kiểm tra lịch sử có dấu vết AI không
@@ -23,7 +24,8 @@ Lần đầu dùng chuyển cửa sổ, chạy một lần `bash scripts/make-ce
 
 ## Chuyển cửa sổ (⌥Tab)
 
-Giữ ⌥ rồi bấm Tab: lưới cửa sổ ở Space hiện tại, có ảnh xem trước. Nhả ⌥ để chuyển.
+Giữ ⌥ rồi bấm Tab: lưới cửa sổ xếp theo lần dùng gần nhất, có ảnh xem trước, thấy cả cửa sổ ở Space khác và app
+đang toàn màn hình. Nhả ⌥ để chuyển (macOS tự sang đúng Space). Bấm nhanh ⌥Tab là về cửa sổ vừa dùng trước đó.
 Trong bảng (vẫn giữ ⌥): Tab / ⇧Tab / mũi tên đổi ô, W đóng cửa sổ, M thu nhỏ, Q thoát app, Esc huỷ, Return chọn.
 
 Cần quyền **Trợ năng** (đưa đúng cửa sổ lên trước) và **Ghi màn hình** (ảnh xem trước).
@@ -43,6 +45,10 @@ Nhớ tắt AltTab khi dùng, vì hai app cùng giành ⌥Tab.
 - Tab Màn hình: độ sáng từng màn (màn ngoài qua DDC, không được thì làm tối bằng phần mềm), độ phân giải, tần số quét.
   Nhớ tắt BetterDisplay / MonitorControl khi dùng, vì các app này cũng bắt phím độ sáng.
 - Cảnh báo từ Spotless Mac (khi bật Theo dõi nền trong Spotless): máy kẹt, nóng, thiếu RAM, ổ sắp đầy… hiện trên notch.
-- Tự ẩn khi app đang dùng ở chế độ toàn màn hình.
+- Nhạc đang phát (Apple Music, Spotify, YouTube trên trình duyệt…): bìa đĩa và sóng nhạc ở hai cánh, điều khiển khi mở.
+- Cắm sạc, pin yếu 20% / 10%, AirPods kết nối (kèm % pin), tải xong file, ảnh vừa chụp màn hình, đang quay màn hình,
+  chấm báo camera / micro đang bật.
+- Cài đặt (nút ⚙︎): bật/tắt từng phần, mở cùng macOS, ưu tiên màn ngoài (cắm màn là island chuyển sang), kích cỡ.
+- Toàn màn hình: trên MacBook island vẫn ở notch; trên màn ngoài thì ẩn lúc thu gọn, HUD và thông báo vẫn hiện.
 
 Quy tắc phát triển, cấu trúc và lộ trình: xem [AGENTS.md](AGENTS.md).
