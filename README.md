@@ -66,14 +66,6 @@ tải xong file… Một app khoảng 2,6 MB thay cho nhiều tiện ích riêng
 - **Toàn màn hình:** trên MacBook island vẫn nằm ở notch; trên màn ngoài thì ẩn khi thu gọn, HUD và thông báo vẫn hiện.
 - Bật/tắt từng phần trong Cài đặt. Phần nào tắt thì dừng hẳn, không chạy ngầm.
 
-### Thay cho
-
-| App | Phần tương ứng trong Đảo Chuyển Động |
-|---|---|
-| [AltTab](https://github.com/lwouis/alt-tab-macos) | ⌥Tab có ảnh xem trước, Space khác, app toàn màn hình |
-| Amphetamine | Giữ máy thức theo thời gian |
-| BetterDisplay / MonitorControl | Độ sáng màn ngoài qua DDC, độ phân giải, tần số quét (phần cơ bản) |
-
 ## Yêu cầu
 
 - macOS 14 Sonoma trở lên. Phát triển và dùng hằng ngày trên macOS 26, MacBook Air M2.
