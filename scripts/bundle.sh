@@ -20,14 +20,11 @@ cp "$BIN_DIR/$MEDIA_LIB" "$OUT/Contents/Frameworks/$MEDIA_LIB"
 cp Support/Info.plist "$OUT/Contents/Info.plist"
 
 # Chọn chữ ký: SIGN_ID (nếu đặt) → chứng chỉ "DaoChuyenDong Dev" (tạo bằng scripts/make-cert.sh)
-# → chứng chỉ cũ "NotchFlow Dev" (từ trước khi đổi tên, vẫn dùng được) → Apple Development → ad-hoc.
-# Chữ ký ổn định giúp macOS giữ quyền Trợ năng / Ghi màn hình qua các lần build.
+# → Apple Development → ad-hoc. Chữ ký ổn định giúp macOS giữ quyền Trợ năng / Ghi màn hình qua các lần build.
 IDENTITY="${SIGN_ID:-}"
-for NAME in "DaoChuyenDong Dev" "NotchFlow Dev"; do
-  if [ -z "$IDENTITY" ] && security find-identity -p codesigning 2>/dev/null | grep -q "\"$NAME\""; then
-    IDENTITY="$NAME"
-  fi
-done
+if [ -z "$IDENTITY" ] && security find-identity -p codesigning 2>/dev/null | grep -q '"DaoChuyenDong Dev"'; then
+  IDENTITY="DaoChuyenDong Dev"
+fi
 if [ -z "$IDENTITY" ]; then
   IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/{print $2; exit}' || true)"
 fi

@@ -14,16 +14,6 @@ cd "$(dirname "$0")/.."
 
 APP=DaoChuyenDong
 BUNDLE="build/$APP.app"
-# Tên cũ trước khi đổi tên: tắt và gỡ bản cũ khi cài bản mới, để không chạy hai island cùng lúc.
-OLD_APP=NotchFlow
-
-remove_old_app() {
-  pkill -x "$OLD_APP" || true
-  if [ -d "/Applications/$OLD_APP.app" ]; then
-    rm -rf "/Applications/$OLD_APP.app" "build/$OLD_APP.app"
-    echo "Đã gỡ bản cũ /Applications/$OLD_APP.app (Cài đặt và kệ file được app mới tự chép sang)."
-  fi
-}
 
 # Hook commit-msg: chạy cho MỌI commit, kể cả commit do Claude Code hay Codex tạo.
 install_hooks() {
@@ -54,7 +44,6 @@ case "${1:-run}" in
   run|install)
     # App chạy từ ổ trong: rút BIWIN ra vẫn dùng được, và mở cùng macOS được.
     bash scripts/bundle.sh
-    remove_old_app
     pkill -x "$APP" || true
     rm -rf "/Applications/$APP.app"
     ditto "$BUNDLE" "/Applications/$APP.app"
@@ -63,13 +52,11 @@ case "${1:-run}" in
     ;;
   try)
     bash scripts/bundle.sh
-    pkill -x "$OLD_APP" || true
     pkill -x "$APP" || true
     open "$BUNDLE"
     ;;
   stop)
     pkill -x "$APP" || true
-    pkill -x "$OLD_APP" || true
     ;;
   clean)
     rm -rf .build build
