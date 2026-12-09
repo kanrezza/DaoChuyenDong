@@ -34,6 +34,9 @@ Sources/NotchFlow/
                 (kể cả app toàn màn hình) qua WindowServer + SLSCopySpacesForWindows, chuyển tới bằng
                 _SLPSSetFrontProcessWithOptions (Spaces.swift, cách của AltTab/yabai) + AXRaise, kiểm tra lại và
                 thử lại tối đa 3 lần; KHÔNG dùng NSRunningApplication.activate() (macOS 14+ hay lờ đi khi app chạy nền gọi).
+                Cửa sổ ở Space khác BẮT BUỘC phải AXRaise mới chuyển Space (Finder luôn có màn hình nền ở mọi Space,
+                Brave có cửa sổ khác): phần tử AX dò bằng _AXUIElementCreateWithRemoteToken như AltTab. "Đã tới" =
+                đúng app + cửa sổ đang hiện trên màn hình (kCGWindowIsOnscreen), không chỉ đúng app.
                 Thứ tự = dùng gần nhất (WindowRecency.swift: đổi app/Space + AXObserver focus của app trước mặt),
                 không phải thứ tự trước–sau của WindowServer (cái đó xếp cửa sổ ở Space toàn màn hình xuống cuối).
     Pomodoro/   25/5/15 phút, cánh trái khi thu gọn, thông báo khi hết giờ

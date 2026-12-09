@@ -258,8 +258,16 @@ enum WindowCatalog {
     /// hiệu ứng chuyển Space hoặc trả về cửa sổ khác của app), nên thử lại, tối đa 3 lần.
     private static func bringForward(_ item: WindowItem, attempt: Int, generation: Int) {
         let viaSkyLight = SpaceSupport.focus(windowID: item.id, pid: item.pid)
-        if let element = item.element ?? findElement(of: item) {
+        // Cửa sổ ở Space khác phải được "raise" thì macOS mới chuyển Space. Không raise, nếu app đã có thứ gì đó ở
+        // Space hiện tại (Finder luôn có màn hình nền, Brave có cửa sổ khác) thì app chỉ được kích hoạt tại chỗ,
+        // màn hình đứng yên. Accessibility không trả cửa sổ ở Space khác nên phải dò phần tử theo cách AltTab.
+        let element = item.element ?? findElement(of: item)
+            ?? (item.onOtherSpace ? elementByBruteForce(pid: item.pid, windowID: item.id) : nil)
+        if let element {
             raise(element)
+        } else if item.onOtherSpace {
+            NSLog("NotchFlow: ⌥Tab: không tìm được phần tử Accessibility của cửa sổ %u (%@) ở Space khác",
+                  item.id, item.appName)
         }
         if !viaSkyLight {
             makeFrontmost(item.pid)
@@ -286,9 +294,12 @@ enum WindowCatalog {
         }
     }
 
-    /// Cửa sổ đã ở trước mặt chưa: đúng app đang dùng và đúng cửa sổ đang focus.
+    /// Cửa sổ đã ở trước mặt chưa: đúng app đang dùng, cửa sổ đang hiện trên màn hình (đã sang đúng Space)
+    /// và là cửa sổ đang focus. Chỉ xét app đang dùng thì không đủ: app có thể được kích hoạt mà màn hình
+    /// vẫn đứng ở Space cũ, người dùng không thấy gì thay đổi.
     private static func isFocused(_ item: WindowItem) -> Bool {
-        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == item.pid else { return false }
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == item.pid,
+              isOnScreen(item.id) else { return false }
         let app = AXUIElementCreateApplication(item.pid)
         AXUIElementSetMessagingTimeout(app, 0.25)
         guard let focused = copyAttribute(app, kAXFocusedWindowAttribute),
@@ -297,6 +308,50 @@ enum WindowCatalog {
             return true
         }
         return axWindowID(focused as! AXUIElement) == item.id
+    }
+
+    private static func isOnScreen(_ windowID: CGWindowID) -> Bool {
+        guard let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID) as? [[String: Any]],
+              let window = info.first else { return false }
+        return (window[kCGWindowIsOnscreen as String] as? Bool) == true
+    }
+
+    private typealias RemoteTokenFunction = @convention(c) (CFData) -> Unmanaged<AXUIElement>?
+    /// Hàm riêng của macOS (AltTab dùng): tạo phần tử Accessibility từ "mã từ xa" của app.
+    private static let createWithRemoteToken: RemoteTokenFunction? =
+        DynamicSymbol.load(["_AXUIElementCreateWithRemoteToken"])
+    /// Phần tử đã dò được, để lần sau chuyển tới cùng cửa sổ không phải dò lại.
+    private static var bruteForceCache: [CGWindowID: AXUIElement] = [:]
+
+    /// Phần tử Accessibility của một cửa sổ ở Space khác. Mã từ xa = pid + "coco" + số thứ tự phần tử;
+    /// thử lần lượt các số thứ tự tới khi gặp đúng cửa sổ. Chỉ chạy lúc chuyển tới cửa sổ ở Space khác,
+    /// tối đa khoảng 0,15 giây.
+    private static func elementByBruteForce(pid: pid_t, windowID: CGWindowID) -> AXUIElement? {
+        if let cached = bruteForceCache[windowID], axWindowID(cached) == windowID {
+            return cached
+        }
+        guard let createWithRemoteToken else { return nil }
+        var token = Data(count: 20)
+        token.replaceSubrange(0..<4, with: withUnsafeBytes(of: pid) { Data($0) })
+        token.replaceSubrange(8..<12, with: withUnsafeBytes(of: UInt32(0x636f_636f)) { Data($0) })
+        let deadline = DispatchTime.now().uptimeNanoseconds + 150_000_000
+        for elementID in UInt64(0)..<2000 {
+            token.replaceSubrange(12..<20, with: withUnsafeBytes(of: elementID) { Data($0) })
+            if let element = createWithRemoteToken(token as CFData)?.takeRetainedValue() {
+                AXUIElementSetMessagingTimeout(element, 0.05)
+                if axWindowID(element) == windowID {
+                    if bruteForceCache.count > 100 {
+                        bruteForceCache.removeAll()
+                    }
+                    bruteForceCache[windowID] = element
+                    return element
+                }
+            }
+            if DispatchTime.now().uptimeNanoseconds > deadline {
+                break
+            }
+        }
+        return nil
     }
 
     /// Phần tử Accessibility của cửa sổ (chỉ thấy được khi cửa sổ ở Space hiện tại, ví dụ sau khi đã chuyển Space).
