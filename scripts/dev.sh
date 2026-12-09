@@ -4,6 +4,8 @@
 #   bash scripts/dev.sh run               build Release, cài vào /Applications (ổ trong) rồi mở từ đó,
 #                                         nên rút ổ BIWIN ra app vẫn chạy (install là tên khác của run)
 #   bash scripts/dev.sh try               build rồi mở thẳng build/DaoChuyenDong.app trên BIWIN, không cài
+#   bash scripts/dev.sh release           đóng gói build/DaoChuyenDong-<phiên bản>.zip để gửi người khác
+#                                         (AirDrop, Zalo) hoặc đưa lên GitHub Releases
 #   bash scripts/dev.sh stop              tắt app
 #   bash scripts/dev.sh clean             xoá thư mục build trong dự án (.build, build)
 #   bash scripts/dev.sh commit "nội dung" commit mọi thay đổi, chỉ mang tên bạn (không ghi công AI)
@@ -54,6 +56,15 @@ case "${1:-run}" in
     bash scripts/bundle.sh
     pkill -x "$APP" || true
     open "$BUNDLE"
+    ;;
+  release)
+    # Bản để người khác cài: ký bằng cùng chứng chỉ, nên cập nhật bản mới thì máy họ vẫn giữ quyền đã cấp.
+    bash scripts/bundle.sh
+    VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Support/Info.plist)"
+    ZIP="build/$APP-$VERSION.zip"
+    rm -f "$ZIP"
+    ditto -c -k --keepParent "$BUNDLE" "$ZIP"
+    echo "Xong: $ZIP ($(du -h "$ZIP" | cut -f1)). Người nhận làm theo README → Cài bản dựng sẵn."
     ;;
   stop)
     pkill -x "$APP" || true
