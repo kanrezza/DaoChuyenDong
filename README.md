@@ -25,6 +25,7 @@ tải xong file… Một app khoảng 2,6 MB thay cho nhiều tiện ích riêng
 - [Sử dụng](#sử-dụng)
 - [Quyền hệ thống](#quyền-hệ-thống)
 - [Quyền riêng tư](#quyền-riêng-tư)
+- [Dùng cùng Spotless Mac](#dùng-cùng-spotless-mac)
 - [Kiến trúc](#kiến-trúc)
 - [Phát triển](#phát-triển)
 - [Lưu ý về API riêng của macOS](#lưu-ý-về-api-riêng-của-macos)
@@ -52,6 +53,8 @@ tải xong file… Một app khoảng 2,6 MB thay cho nhiều tiện ích riêng
 - **Tải xong file** trong thư mục Tải về, và **ảnh vừa chụp màn hình**: kéo ra app khác được, có nút Chép.
 - **Đang quay màn hình:** chấm đỏ, thời gian quay và nút Dừng.
 - **Camera / micro đang bật:** chấm báo kèm tên app đang dùng.
+- **Cảnh báo từ [Spotless Mac](https://github.com/kanrezza/Spotless_mac)** (tuỳ chọn): tiến trình bị kẹt, máy nóng,
+  thiếu RAM, ổ sắp đầy… hiện ngay trên notch.
 
 ### Chuyển cửa sổ ⌥Tab
 
@@ -122,6 +125,18 @@ App chỉ xin quyền khi bạn dùng tới tính năng cần quyền đó.
 - Không kết nối mạng, không thu thập hay gửi bất kỳ dữ liệu nào ra ngoài.
 - Thư mục Tải về: chỉ đọc tên file, không đọc nội dung. Ảnh chụp màn hình: chỉ đọc ảnh vừa chụp.
 - Cài đặt lưu trong `UserDefaults`, kệ file lưu đường dẫn trong `~/Library/Application Support/DaoChuyenDong`.
+
+## Dùng cùng Spotless Mac
+
+[Spotless Mac](https://github.com/kanrezza/Spotless_mac) (cùng tác giả) là công cụ dọn dung lượng và theo dõi sức khỏe
+máy cho macOS. Hai app chạy độc lập; khi dùng chung:
+
+- Bật **Theo dõi nền** trong Spotless: cảnh báo của nó (tiến trình bị kẹt, máy nóng, thiếu RAM, ổ sắp đầy…) hiện trên
+  notch. Đảo Chuyển Động chỉ đọc `~/Library/Application Support/DonMac/watch.jsonl` khi file có dòng mới, không đọc định kỳ.
+- Bấm ô **Máy** ở tab Chính để mở Spotless xem chi tiết. Chưa cài Spotless thì mở Giám sát hoạt động.
+- RAM được tính cùng một công thức nên hai app hiện cùng con số.
+
+Không cài Spotless thì mọi tính năng khác vẫn chạy bình thường. Tắt hẳn phần này trong Cài đặt → Spotless.
 
 ## Kiến trúc
 
