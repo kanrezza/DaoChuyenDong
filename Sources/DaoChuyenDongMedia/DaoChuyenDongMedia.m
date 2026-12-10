@@ -42,6 +42,13 @@ static NSMutableData *stdinBuffer;
 static uint64_t generation;
 static NSData *lastArtwork;
 static NSString *lastTitle;
+static NSString *lastArtist;
+static NSString *lastAlbum;
+/// Bài liền trước và bìa của nó, để nhận ra bìa cũ mà trình duyệt còn gửi kèm bài mới.
+static NSData *previousArtwork;
+static NSString *previousTitle;
+static NSString *previousArtist;
+static NSString *previousAlbum;
 
 static NSString *mrString(void *handle, const char *symbol) {
     CFStringRef *pointer = (CFStringRef *)dlsym(handle, symbol);
@@ -77,6 +84,12 @@ static void publish(NSDictionary *info, BOOL playing, NSString *bundle) {
     if (info.count == 0 || title.length == 0) {
         lastArtwork = nil;
         lastTitle = nil;
+        lastArtist = nil;
+        lastAlbum = nil;
+        previousArtwork = nil;
+        previousTitle = nil;
+        previousArtist = nil;
+        previousAlbum = nil;
         emit(@{ @"none": @YES });
         return;
     }
@@ -84,8 +97,10 @@ static void publish(NSDictionary *info, BOOL playing, NSString *bundle) {
     NSMutableDictionary *out = [NSMutableDictionary dictionary];
     out[@"playing"] = playing ? @YES : @NO;
     out[@"title"] = title;
-    out[@"artist"] = stringValue(info, keyArtist) ?: @"";
-    out[@"album"] = stringValue(info, keyAlbum) ?: @"";
+    NSString *artist = stringValue(info, keyArtist) ?: @"";
+    NSString *album = stringValue(info, keyAlbum) ?: @"";
+    out[@"artist"] = artist;
+    out[@"album"] = album;
     NSNumber *duration = numberValue(info, keyDuration);
     if (duration != nil) out[@"duration"] = duration;
     NSNumber *elapsed = numberValue(info, keyElapsed);
@@ -103,6 +118,20 @@ static void publish(NSDictionary *info, BOOL playing, NSString *bundle) {
     id artValue = info[keyArtwork];
     NSData *artwork = ([artValue isKindOfClass:[NSData class]] && [(NSData *)artValue length] > 0) ? artValue : nil;
     BOOL sameTitle = lastTitle != nil && [title isEqualToString:lastTitle];
+    if (!sameTitle && lastTitle != nil) {
+        previousArtwork = lastArtwork;
+        previousTitle = lastTitle;
+        previousArtist = lastArtist;
+        previousAlbum = lastAlbum;
+    }
+    // Brave/Chrome đổi sang tab khác (tắt tiếng tab này, bật tiếng tab kia): tên và kênh đổi ngay nhưng ảnh gửi kèm
+    // vẫn là ảnh của tab cũ. Bài khác, người khác, album khác mà bìa giống hệt bài trước thì coi là ảnh cũ, đợi ảnh
+    // thật. Nhạc cùng ca sĩ hoặc cùng album (dùng chung bìa) không bị ảnh hưởng.
+    if (artwork != nil && previousArtwork != nil && [artwork isEqualToData:previousArtwork]
+        && ![title isEqualToString:previousTitle] && ![artist isEqualToString:previousArtist]
+        && (album.length == 0 || ![album isEqualToString:previousAlbum])) {
+        artwork = nil;
+    }
     if (artwork == nil) {
         if (lastArtwork != nil && !sameTitle) {
             out[@"art"] = [NSNull null];
@@ -113,6 +142,8 @@ static void publish(NSDictionary *info, BOOL playing, NSString *bundle) {
         lastArtwork = artwork;
     }
     lastTitle = title;
+    lastArtist = artist;
+    lastAlbum = album;
     emit(out);
 }
 
