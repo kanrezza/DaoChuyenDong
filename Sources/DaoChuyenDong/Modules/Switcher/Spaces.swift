@@ -70,6 +70,17 @@ enum SpaceSupport {
         return true
     }
 
+    /// Đưa chính Đảo Chuyển Động lên trước trong tích tắc (không đưa cửa sổ nào lên). Dùng trước khi kích hoạt lại
+    /// một app đang ở trước mặt: macOS không chuyển Space khi kích hoạt lại app đang active, nhưng có chuyển khi
+    /// đổi từ app khác sang.
+    static func focusSelf() {
+        guard let setFrontProcess, let processForPID else { return }
+        var psn = ProcessSerialNumber(highLongOfPSN: 0, lowLongOfPSN: 0)
+        guard processForPID(ProcessInfo.processInfo.processIdentifier, &psn) == OSStatus(noErr) else { return }
+        // 0x400: kCPSNoWindows, chỉ đổi app đang dùng, không đưa cửa sổ nào lên.
+        _ = setFrontProcess(&psn, 0, 0x400)
+    }
+
     /// Ghi ra log một lần, để biết máy này dùng được cách nào.
     static let logStatusOnce: Void = {
         NSLog("⌥Tab cửa sổ ở Space khác: liệt kê %@, chuyển tới %@",
