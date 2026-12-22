@@ -8,9 +8,11 @@ import ApplicationServices
 /// một cửa sổ khác thay vì cửa sổ vừa dùng.
 ///
 /// Theo dõi nhẹ, không hỏi vòng:
-/// - đổi app hoặc đổi Space: ghi cửa sổ đang focus của app ở trước mặt;
-/// - đổi cửa sổ trong cùng một app (⌘`, bấm sang cửa sổ khác): AXObserver gắn vào đúng một app đang ở trước mặt.
-/// Chỉ giữ mã cửa sổ (con số), không đọc tên hay nội dung.
+/// - đổi app hoặc đổi Space: đợi macOS đổi xong rồi ghi cửa sổ đang focus của app ở trước mặt;
+/// - đổi cửa sổ trong cùng một app (⌘`, bấm sang cửa sổ khác): AXObserver gắn vào đúng một app đang ở trước mặt;
+/// - chuyển bằng ⌥Tab: ghi ngay cửa sổ được chọn, và trong lúc đang chuyển thì bỏ qua cửa sổ khác của cùng app.
+/// Chỉ giữ mã cửa sổ (con số), không đọc tên hay nội dung. Thứ tự được lưu lại trên máy để mở lại Đảo Chuyển Động
+/// không bị mất; khởi động lại máy thì bỏ (mã cửa sổ được đánh lại từ đầu).
 @MainActor
 final class WindowRecency: NSObject {
     static let shared = WindowRecency()
@@ -23,10 +25,16 @@ final class WindowRecency: NSObject {
     private var observer: AXObserver?
     private var observedApp: AXUIElement?
     private var observedPID: pid_t = 0
+    /// Đang chuyển bằng ⌥Tab tới cửa sổ này (hết hạn sau vài giây nếu không ai báo xong).
+    private var pending: (pid: pid_t, id: CGWindowID, until: UInt64)?
+    private var saveTask: Task<Void, Never>?
+    private static let storeKey = "windowRecency.order"
+    private static let bootKey = "windowRecency.boot"
 
     func start() {
         guard !running else { return }
         running = true
+        load()
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(appActivated(_:)),
                            name: NSWorkspace.didActivateApplicationNotification, object: nil)
@@ -41,6 +49,26 @@ final class WindowRecency: NSObject {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         detachObserver()
         order = []
+        pending = nil
+        saveTask?.cancel()
+        UserDefaults.standard.removeObject(forKey: Self.storeKey)
+    }
+
+    /// ⌥Tab bắt đầu chuyển tới cửa sổ này: tính là vừa dùng ngay, đúng ý người bấm.
+    func beginSwitch(to id: CGWindowID, pid: pid_t) {
+        bump(id)
+        pending = (pid: pid, id: id, until: DispatchTime.now().uptimeNanoseconds + 4_000_000_000)
+    }
+
+    /// ⌥Tab chuyển xong. Không tới được thì ghi cửa sổ người dùng đang thật sự đứng.
+    func endSwitch(reached: Bool) {
+        let target = pending?.id
+        pending = nil
+        if reached, let target {
+            bump(target)
+        } else {
+            noteFrontmost()
+        }
     }
 
     /// Ghi ngay cửa sổ đang focus của app ở trước mặt (gọi lúc mở bảng ⌥Tab) và trả về mã của nó.
@@ -73,10 +101,11 @@ final class WindowRecency: NSObject {
     private func follow(_ app: NSRunningApplication?) {
         guard running, let app, app.processIdentifier != myPID else { return }
         let pid = app.processIdentifier
-        note(pid: pid)
-        // App vừa được chuyển tới đôi khi chưa kịp đặt cửa sổ focus: ghi lại một lần nữa sau chút.
+        // Đợi một chút mới ghi: ngay lúc đổi app, macOS có thể chưa đổi cửa sổ focus (bấm vào một cửa sổ khác của
+        // app đó), đọc ngay thì ra cửa sổ cũ và ghi nó lên trước cửa sổ vừa rời đi, ⌥Tab nhanh lại về nhầm chỗ.
+        // Cửa sổ đổi trong lúc đợi thì AXObserver dưới đây đã ghi.
         Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 200_000_000)
+            try? await Task.sleep(nanoseconds: 250_000_000)
             guard let self, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
             self.note(pid: pid)
         }
@@ -92,13 +121,28 @@ final class WindowRecency: NSObject {
         guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value) == .success,
               let value, CFGetTypeID(value) == AXUIElementGetTypeID(),
               let id = axWindowID(value as! AXUIElement) else { return nil }
-        bump(id)
+        if !isStale(id, pid: pid) {
+            bump(id)
+        }
         return id
     }
 
     fileprivate func noteWindow(_ element: AXUIElement) {
         guard let id = axWindowID(element) else { return }
+        var pid: pid_t = 0
+        AXUIElementGetPid(element, &pid)
+        guard !isStale(id, pid: pid) else { return }
         bump(id)
+    }
+
+    /// Đang ⌥Tab sang một cửa sổ của app này mà macOS báo cửa sổ khác của nó: đó là cửa sổ cũ, chưa kịp đổi.
+    private func isStale(_ id: CGWindowID, pid: pid_t) -> Bool {
+        guard let pending else { return false }
+        guard DispatchTime.now().uptimeNanoseconds < pending.until else {
+            self.pending = nil
+            return false
+        }
+        return pid == pending.pid && id != pending.id
     }
 
     private func bump(_ id: CGWindowID) {
@@ -108,6 +152,45 @@ final class WindowRecency: NSObject {
         if order.count > limit {
             order.removeLast(order.count - limit)
         }
+        scheduleSave()
+    }
+
+    // MARK: - Lưu trên máy
+
+    /// Gom lại ghi một lần sau 2 giây, không ghi đĩa mỗi lần đổi cửa sổ.
+    private func scheduleSave() {
+        saveTask?.cancel()
+        saveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard let self, !Task.isCancelled, self.running else { return }
+            UserDefaults.standard.set(self.order.map { Int($0) }, forKey: Self.storeKey)
+            UserDefaults.standard.set(Self.bootTime(), forKey: Self.bootKey)
+        }
+    }
+
+    /// Lấy lại thứ tự đã lưu, chỉ giữ cửa sổ còn mở. Máy đã khởi động lại thì bỏ hết.
+    private func load() {
+        let defaults = UserDefaults.standard
+        guard defaults.integer(forKey: Self.bootKey) == Self.bootTime(),
+              let saved = defaults.array(forKey: Self.storeKey) as? [Int] else { return }
+        var alive = Set<CGWindowID>()
+        if let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] {
+            for info in list {
+                if let number = info[kCGWindowNumber as String] as? CGWindowID {
+                    alive.insert(number)
+                }
+            }
+        }
+        order = saved.map { CGWindowID($0) }.filter { alive.contains($0) }
+    }
+
+    /// Thời điểm máy khởi động (giây). Mã cửa sổ chỉ có nghĩa trong một lần khởi động.
+    private static func bootTime() -> Int {
+        var boot = timeval()
+        var size = MemoryLayout<timeval>.size
+        var mib: [Int32] = [CTL_KERN, KERN_BOOTTIME]
+        guard sysctl(&mib, 2, &boot, &size, nil, 0) == 0 else { return 0 }
+        return Int(boot.tv_sec)
     }
 
     // MARK: - Đổi cửa sổ trong cùng app

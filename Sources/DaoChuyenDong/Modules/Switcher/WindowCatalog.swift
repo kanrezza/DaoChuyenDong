@@ -36,7 +36,8 @@ enum WindowCatalog {
 
     /// Xếp theo lần dùng gần nhất (WindowRecency), kể cả cửa sổ ở Space khác / app đang toàn màn hình,
     /// để ⌥Tab nhanh luôn về đúng cửa sổ vừa dùng trước đó. Cửa sổ chưa dùng từ lúc mở Đảo Chuyển Động xếp sau:
-    /// Space hiện tại theo thứ tự trước–sau, rồi Space khác. Cửa sổ đã thu nhỏ xếp cuối.
+    /// Space hiện tại theo thứ tự trước–sau, rồi Space khác, rồi cửa sổ đang thu nhỏ. Cửa sổ thu nhỏ đã dùng thì
+    /// cũng xếp theo lần dùng như mọi cửa sổ khác.
     static func currentWindows() -> [WindowItem] {
         let started = DispatchTime.now().uptimeNanoseconds
         let myPID = ProcessInfo.processInfo.processIdentifier
@@ -100,7 +101,7 @@ enum WindowCatalog {
         NSLog("chuyển cửa sổ: %ld đang hiện, %ld ở Space khác, %ld thu nhỏ (trong đó %ld lấy từ Dock), mất %ld ms",
               visible.count, otherSpaces.count, minimized.count, fromDock.count,
               Int((DispatchTime.now().uptimeNanoseconds - started) / 1_000_000))
-        return Array((byRecency(visible + otherSpaces) + minimized).prefix(maxItems))
+        return Array(byRecency(visible + otherSpaces + minimized).prefix(maxItems))
     }
 
     /// Cửa sổ đã dùng từ lúc mở Đảo Chuyển Động: dùng gần nhất đứng đầu. Cửa sổ chưa dùng giữ thứ tự sẵn có, xếp sau.
@@ -233,6 +234,7 @@ enum WindowCatalog {
         focusGeneration += 1
         let generation = focusGeneration
         let started = DispatchTime.now().uptimeNanoseconds
+        WindowRecency.shared.beginSwitch(to: item.id, pid: item.pid)
         if item.viaDock, let element = item.element {
             // Giống người dùng bấm vào ô cửa sổ trong Dock: macOS tự mở lại và chuyển sang app.
             AXUIElementPerformAction(element, kAXPressAction as CFString)
@@ -312,6 +314,7 @@ enum WindowCatalog {
             if isFocused(item) {
                 let elapsed = Int((DispatchTime.now().uptimeNanoseconds - started) / 1_000_000)
                 NSLog("⌥Tab: tới %@ (kiểm tra sau %ld ms, lần thử %ld)", item.appName, elapsed, attempt)
+                WindowRecency.shared.endSwitch(reached: true)
                 return
             }
             let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"
@@ -321,6 +324,7 @@ enum WindowCatalog {
                 if item.onOtherSpace {
                     unreachable.insert(item.id)
                 }
+                WindowRecency.shared.endSwitch(reached: false)
                 return
             }
             NSLog("⌥Tab: chưa tới %@ (đang ở %@), thử lại lần %ld", item.appName, front, attempt + 1)
