@@ -35,6 +35,12 @@ final class SwitcherController: NSObject {
         model.onPick = { [weak self] index in
             self?.commit(index: index)
         }
+        model.onClose = { [weak self] index in
+            self?.closeWindow(at: index)
+        }
+        model.onQuit = { [weak self] index in
+            self?.quitApp(at: index)
+        }
         let forward = hotKeys.register(keyCode: kVK_Tab, modifiers: optionKey) { [weak self] in
             self?.tabPressed(forward: true)
         }
@@ -159,9 +165,15 @@ final class SwitcherController: NSObject {
             (kVK_RightArrow, { [weak self] in self?.move(by: 1) }),
             (kVK_UpArrow, { [weak self] in self?.move(by: -columns, wrap: false) }),
             (kVK_DownArrow, { [weak self] in self?.move(by: columns, wrap: false) }),
-            (kVK_ANSI_W, { [weak self] in self?.closeSelectedWindow() }),
+            (kVK_ANSI_W, { [weak self] in
+                guard let self else { return }
+                self.closeWindow(at: self.model.selected)
+            }),
             (kVK_ANSI_M, { [weak self] in self?.minimizeSelectedWindow() }),
-            (kVK_ANSI_Q, { [weak self] in self?.quitSelectedApp() }),
+            (kVK_ANSI_Q, { [weak self] in
+                guard let self else { return }
+                self.quitApp(at: self.model.selected)
+            }),
             // Luôn đăng ký S (kể cả khi chỉ có một màn), không thì ⌥S lọt xuống app bên dưới thành chữ "ß".
             (kVK_ANSI_S, { [weak self] in self?.moveSelectedToNextScreen() }),
             (kVK_Escape, { [weak self] in self?.cancel() }),
@@ -191,9 +203,10 @@ final class SwitcherController: NSObject {
         model.selected = next
     }
 
-    private func closeSelectedWindow() {
-        guard model.items.indices.contains(model.selected) else { return }
-        let item = model.items[model.selected]
+    /// W hoặc nút Đóng trên ô: chỉ đóng cửa sổ đó (app vẫn chạy, vẫn hỏi lưu nếu cần).
+    private func closeWindow(at index: Int) {
+        guard model.items.indices.contains(index) else { return }
+        let item = model.items[index]
         // Cửa sổ chỉ tìm thấy qua Dock hoặc ở Space khác thì không đóng thẳng được: báo bằng tiếng "bíp".
         guard WindowCatalog.canControl(item) else {
             NSSound.beep()
@@ -223,20 +236,32 @@ final class SwitcherController: NSObject {
         }
     }
 
-    private func quitSelectedApp() {
-        guard model.items.indices.contains(model.selected) else { return }
-        let pid = model.items[model.selected].pid
-        WindowCatalog.quitApp(of: model.items[model.selected])
-        removeItems { $0.pid == pid }
+    /// Q hoặc nút Thoát trên ô: thoát hẳn app của cửa sổ đó (app vẫn hỏi lưu nếu cần).
+    private func quitApp(at index: Int) {
+        guard model.items.indices.contains(index) else { return }
+        let item = model.items[index]
+        // Finder không thoát theo cách thường: báo "bíp" thay vì gỡ khỏi bảng mà Finder vẫn chạy.
+        guard NSRunningApplication(processIdentifier: item.pid)?.bundleIdentifier != "com.apple.finder" else {
+            NSSound.beep()
+            return
+        }
+        WindowCatalog.quitApp(of: item)
+        removeItems { $0.pid == item.pid }
     }
 
+    /// Gỡ ô khỏi bảng. Ô đang chọn vẫn được chọn tiếp (đóng một ô khác bằng chuột không làm nhảy lựa chọn).
     private func removeItems(where shouldRemove: (WindowItem) -> Bool) {
+        let selectedID = model.items.indices.contains(model.selected) ? model.items[model.selected].id : nil
         model.items.removeAll(where: shouldRemove)
         if model.items.isEmpty {
             cancel()
             return
         }
-        model.selected = min(model.selected, model.items.count - 1)
+        if let selectedID, let index = model.items.firstIndex(where: { $0.id == selectedID }) {
+            model.selected = index
+        } else {
+            model.selected = min(model.selected, model.items.count - 1)
+        }
         showPanel()
     }
 

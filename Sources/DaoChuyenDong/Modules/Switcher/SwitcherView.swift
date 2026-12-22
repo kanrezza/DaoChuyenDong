@@ -35,6 +35,10 @@ final class SwitcherModel: ObservableObject {
 
     /// Bấm chuột vào một ô.
     var onPick: ((Int) -> Void)?
+    /// Nút Đóng trên ô: chỉ đóng cửa sổ đó.
+    var onClose: ((Int) -> Void)?
+    /// Nút Thoát trên ô: thoát hẳn app của cửa sổ đó.
+    var onQuit: ((Int) -> Void)?
 }
 
 struct SwitcherView: View {
@@ -48,7 +52,10 @@ struct SwitcherView: View {
                 ForEach(Array(model.items.enumerated()), id: \.element.id) { index, item in
                     WindowCard(item: item,
                                image: model.thumbnails[item.id],
-                               selected: index == model.selected)
+                               selected: index == model.selected,
+                               canClose: WindowCatalog.canControl(item),
+                               onClose: { model.onClose?(index) },
+                               onQuit: { model.onQuit?(index) })
                         .contentShape(Rectangle())
                         .onTapGesture { model.onPick?(index) }
                 }
@@ -75,6 +82,11 @@ struct WindowCard: View {
     let item: WindowItem
     let image: CGImage?
     let selected: Bool
+    /// Đóng thẳng được không (cửa sổ chỉ thấy qua Dock hay ở Space khác thì không).
+    var canClose = true
+    var onClose: (() -> Void)?
+    var onQuit: (() -> Void)?
+    @State private var hovering = false
 
     private static let blue = Color(red: 0.04, green: 0.52, blue: 1)
 
@@ -118,9 +130,28 @@ struct WindowCard: View {
                 }
             }
             .frame(height: SwitcherLayout.thumbHeight)
+            // Ô đang chọn (hoặc đang rê chuột): nút Đóng cửa sổ / Thoát app ở góc ảnh.
+            .overlay(alignment: .topTrailing) {
+                if selected || hovering {
+                    HStack(spacing: 4) {
+                        if canClose, let onClose {
+                            CardActionButton(icon: "xmark", title: "Đóng",
+                                             help: "Chỉ đóng cửa sổ này (W)", action: onClose)
+                        }
+                        if let onQuit {
+                            CardActionButton(icon: "power", title: "Thoát",
+                                             help: "Thoát hẳn \(item.appName) (Q)", destructive: true, action: onQuit)
+                        }
+                    }
+                    .padding(6)
+                    .transition(.opacity)
+                }
+            }
         }
         .padding(8)
         .frame(width: SwitcherLayout.cardWidth)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: selected || hovering)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(selected ? Self.blue.opacity(0.22) : Color.clear)
@@ -129,6 +160,37 @@ struct WindowCard: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(selected ? Self.blue : Color.clear, lineWidth: 2)
         )
+    }
+}
+
+/// Nút nhỏ dạng viên thuốc trên ô cửa sổ (Đóng / Thoát).
+struct CardActionButton: View {
+    let icon: String
+    let title: String
+    let help: String
+    var destructive = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 8.5, weight: .bold))
+                Text(title)
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(destructive
+                                       ? Color(red: 0.88, green: 0.24, blue: 0.24).opacity(0.95)
+                                       : Color.black.opacity(0.7)))
+            .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 0.5))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
     }
 }
 
