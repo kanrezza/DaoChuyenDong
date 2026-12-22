@@ -72,8 +72,13 @@ final class SwitcherController: NSObject {
         }
         // Cửa sổ đang dùng tính là "vừa dùng", để danh sách xếp đúng thứ tự dùng gần nhất.
         let current = WindowRecency.shared.noteFrontmost()
-        let items = WindowCatalog.currentWindows()
+        let settings = AppSettings.shared
+        let multiScreen = NSScreen.screens.count > 1
+        // ⌥Tab màn này: chỉ cửa sổ ở màn đang có chuột (cũng là màn hiện bảng).
+        let screen = settings.switcherThisScreen && multiScreen ? NSScreen.withMouse : nil
+        let items = WindowCatalog.currentWindows(onlyOn: screen)
         guard !items.isEmpty else { return }
+        model.canMoveScreens = settings.switcherMoveKey && multiScreen
 
         if !Permissions.screenRecording && !UserDefaults.standard.bool(forKey: Self.askedScreenRecordingKey) {
             UserDefaults.standard.set(true, forKey: Self.askedScreenRecordingKey)
@@ -146,7 +151,7 @@ final class SwitcherController: NSObject {
     private func registerSessionKeys() {
         let option = optionKey
         let columns = SwitcherLayout.columns(for: model.items.count)
-        let bindings: [(Int, () -> Void)] = [
+        var bindings: [(Int, () -> Void)] = [
             (kVK_LeftArrow, { [weak self] in self?.move(by: -1) }),
             (kVK_RightArrow, { [weak self] in self?.move(by: 1) }),
             (kVK_UpArrow, { [weak self] in self?.move(by: -columns, wrap: false) }),
@@ -160,6 +165,9 @@ final class SwitcherController: NSObject {
                 self.commit(index: self.model.selected)
             }),
         ]
+        if model.canMoveScreens {
+            bindings.append((kVK_ANSI_S, { [weak self] in self?.moveSelectedToNextScreen() }))
+        }
         for (key, action) in bindings {
             if let id = hotKeys.register(keyCode: key, modifiers: option, handler: action) {
                 sessionKeys.append(id)
@@ -199,6 +207,15 @@ final class SwitcherController: NSObject {
         }
         WindowCatalog.minimize(model.items[model.selected])
         model.items[model.selected].isMinimized = true
+    }
+
+    /// ⌥S: đẩy cửa sổ đang chọn sang màn kế bên. Bảng vẫn mở; nhả ⌥ là chuyển tới cửa sổ đó ở màn mới.
+    private func moveSelectedToNextScreen() {
+        guard model.items.indices.contains(model.selected),
+              WindowCatalog.moveToNextScreen(model.items[model.selected]) else {
+            NSSound.beep()
+            return
+        }
     }
 
     private func quitSelectedApp() {

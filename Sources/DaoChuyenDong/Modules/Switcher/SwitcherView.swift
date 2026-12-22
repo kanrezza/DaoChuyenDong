@@ -30,6 +30,8 @@ final class SwitcherModel: ObservableObject {
     @Published var selected = 0
     @Published var thumbnails: [CGWindowID: CGImage] = [:]
     @Published var hasScreenRecording = false
+    /// Có phím S đẩy cửa sổ sang màn khác (đang cắm nhiều màn và bật trong Cài đặt).
+    @Published var canMoveScreens = false
 
     /// Bấm chuột vào một ô.
     var onPick: ((Int) -> Void)?
@@ -51,7 +53,7 @@ struct SwitcherView: View {
                         .onTapGesture { model.onPick?(index) }
                 }
             }
-            SwitcherFooter(hasScreenRecording: model.hasScreenRecording)
+            SwitcherFooter(hasScreenRecording: model.hasScreenRecording, canMoveScreens: model.canMoveScreens)
                 .frame(height: SwitcherLayout.footerHeight)
         }
         .padding(SwitcherLayout.padding)
@@ -132,6 +134,7 @@ struct WindowCard: View {
 
 struct SwitcherFooter: View {
     let hasScreenRecording: Bool
+    var canMoveScreens = false
 
     var body: some View {
         HStack(spacing: 14) {
@@ -141,6 +144,9 @@ struct SwitcherFooter: View {
             Hint(key: "W", text: "đóng cửa sổ")
             Hint(key: "M", text: "thu nhỏ")
             Hint(key: "Q", text: "thoát app")
+            if canMoveScreens {
+                Hint(key: "S", text: "sang màn khác")
+            }
             Hint(key: "Esc", text: "huỷ")
             if !hasScreenRecording {
                 Text("Bật quyền Ghi màn hình để có ảnh xem trước")

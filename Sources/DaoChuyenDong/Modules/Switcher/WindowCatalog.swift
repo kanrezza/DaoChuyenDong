@@ -38,7 +38,8 @@ enum WindowCatalog {
     /// để ⌥Tab nhanh luôn về đúng cửa sổ vừa dùng trước đó. Cửa sổ chưa dùng từ lúc mở Đảo Chuyển Động xếp sau:
     /// Space hiện tại theo thứ tự trước–sau, rồi Space khác, rồi cửa sổ đang thu nhỏ. Cửa sổ thu nhỏ đã dùng thì
     /// cũng xếp theo lần dùng như mọi cửa sổ khác.
-    static func currentWindows() -> [WindowItem] {
+    /// `screen`: chỉ lấy cửa sổ nằm ở màn này (Cài đặt → Nhiều màn → ⌥Tab màn này).
+    static func currentWindows(onlyOn screen: NSScreen? = nil) -> [WindowItem] {
         let started = DispatchTime.now().uptimeNanoseconds
         let myPID = ProcessInfo.processInfo.processIdentifier
         _ = SpaceSupport.logStatusOnce
@@ -101,7 +102,109 @@ enum WindowCatalog {
         NSLog("chuyển cửa sổ: %ld đang hiện, %ld ở Space khác, %ld thu nhỏ (trong đó %ld lấy từ Dock), mất %ld ms",
               visible.count, otherSpaces.count, minimized.count, fromDock.count,
               Int((DispatchTime.now().uptimeNanoseconds - started) / 1_000_000))
-        return Array(byRecency(visible + otherSpaces + minimized).prefix(maxItems))
+        var ordered = byRecency(visible + otherSpaces + minimized)
+        if let screen {
+            ordered = only(ordered, on: screen)
+        }
+        return Array(ordered.prefix(maxItems))
+    }
+
+    // MARK: - Nhiều màn hình
+
+    /// Giữ cửa sổ có phần lớn diện tích nằm ở màn này. Không biết khung cửa sổ (hiếm) thì vẫn giữ.
+    private static func only(_ items: [WindowItem], on screen: NSScreen) -> [WindowItem] {
+        guard let target = screen.displayID else { return items }
+        var bounds: [CGWindowID: CGRect] = [:]
+        if let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] {
+            for info in list {
+                guard let number = info[kCGWindowNumber as String] as? CGWindowID,
+                      let dictionary = info[kCGWindowBounds as String] as? NSDictionary,
+                      let rect = CGRect(dictionaryRepresentation: dictionary as CFDictionary) else { continue }
+                bounds[number] = rect
+            }
+        }
+        let screens = NSScreen.screens
+        return items.filter { item in
+            guard let rect = bounds[item.id], let owner = mainScreen(of: rect, among: screens) else { return true }
+            return owner.displayID == target
+        }
+    }
+
+    /// Màn chứa phần lớn khung này (toạ độ gốc trên trái như CGWindowList / Accessibility).
+    private static func mainScreen(of rect: CGRect, among screens: [NSScreen]) -> NSScreen? {
+        var best: (screen: NSScreen, area: CGFloat)?
+        for screen in screens {
+            let overlap = screen.cgFrame.intersection(rect)
+            guard !overlap.isNull else { continue }
+            let area = overlap.width * overlap.height
+            if area > (best?.area ?? 0) {
+                best = (screen, area)
+            }
+        }
+        return best?.screen
+    }
+
+    /// Đẩy cửa sổ sang màn kế bên (trái sang phải, hết thì quay về màn đầu), giữ vị trí tương đối trong màn.
+    /// Cửa sổ đang lấp đầy màn cũ thì lấp đầy màn mới; to hơn màn mới thì thu cho vừa.
+    /// Trả false nếu không đẩy được: đang thu nhỏ, đang toàn màn hình, ở Space khác, hay chỉ có một màn.
+    static func moveToNextScreen(_ item: WindowItem) -> Bool {
+        guard !item.viaDock, !item.isMinimized, !item.onOtherSpace, let element = item.element else { return false }
+        if (copyAttribute(element, "AXFullScreen") as? Bool) == true { return false }
+        guard let position = pointAttribute(element, kAXPositionAttribute),
+              let size = sizeAttribute(element, kAXSizeAttribute) else { return false }
+        let screens = NSScreen.screens.sorted {
+            $0.frame.minX != $1.frame.minX ? $0.frame.minX < $1.frame.minX : $0.frame.minY < $1.frame.minY
+        }
+        guard screens.count > 1 else { return false }
+        let frame = CGRect(origin: position, size: size)
+        let source = mainScreen(of: frame, among: screens) ?? screens[0]
+        let index = screens.firstIndex(of: source) ?? 0
+        let target = screens[(index + 1) % screens.count]
+        let from = source.cgVisibleFrame
+        let to = target.cgVisibleFrame
+
+        let filled = abs(size.width - from.width) < 12 && abs(size.height - from.height) < 12
+        let newSize = filled
+            ? to.size
+            : CGSize(width: min(size.width, to.width), height: min(size.height, to.height))
+        // Vị trí tương đối: cửa sổ đang ở đâu trong phần trống của màn cũ thì đặt ở chỗ tương ứng trên màn mới.
+        func fraction(_ offset: CGFloat, _ free: CGFloat) -> CGFloat {
+            free > 1 ? min(max(offset / free, 0), 1) : 0.5
+        }
+        let fx = fraction(position.x - from.minX, from.width - size.width)
+        let fy = fraction(position.y - from.minY, from.height - size.height)
+        let origin = CGPoint(x: (to.minX + max(0, to.width - newSize.width) * fx).rounded(),
+                             y: (to.minY + max(0, to.height - newSize.height) * fy).rounded())
+
+        // Đổi cỡ, đặt chỗ, rồi đổi cỡ lần nữa: app hay giới hạn cỡ theo màn đang đứng, sang màn mới mới đặt được đủ.
+        setSize(element, newSize)
+        setPoint(element, origin)
+        setSize(element, newSize)
+        return true
+    }
+
+    private static func pointAttribute(_ element: AXUIElement, _ attribute: String) -> CGPoint? {
+        guard let raw = copyAttribute(element, attribute), CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+        var point = CGPoint.zero
+        return AXValueGetValue(raw as! AXValue, .cgPoint, &point) ? point : nil
+    }
+
+    private static func sizeAttribute(_ element: AXUIElement, _ attribute: String) -> CGSize? {
+        guard let raw = copyAttribute(element, attribute), CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+        var size = CGSize.zero
+        return AXValueGetValue(raw as! AXValue, .cgSize, &size) ? size : nil
+    }
+
+    private static func setPoint(_ element: AXUIElement, _ point: CGPoint) {
+        var value = point
+        guard let axValue = AXValueCreate(.cgPoint, &value) else { return }
+        AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, axValue)
+    }
+
+    private static func setSize(_ element: AXUIElement, _ size: CGSize) {
+        var value = size
+        guard let axValue = AXValueCreate(.cgSize, &value) else { return }
+        AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, axValue)
     }
 
     /// Cửa sổ đã dùng từ lúc mở Đảo Chuyển Động: dùng gần nhất đứng đầu. Cửa sổ chưa dùng giữ thứ tự sẵn có, xếp sau.
