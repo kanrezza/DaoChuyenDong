@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Tab Điều khiển: độ sáng các màn và âm lượng bên trái, độ phân giải bên phải.
@@ -27,14 +28,23 @@ struct ControlsTabView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: sc(6)) {
                 SectionHeader(title: "Độ sáng", detail: externalDetail)
-                if let value = display.builtInBrightness {
-                    LevelSlider(icon: display.external == nil ? "sun.max.fill" : "laptopcomputer",
-                                value: value) { display.setBuiltIn($0) }
-                }
-                if let external = display.external {
-                    LevelSlider(icon: "display",
-                                value: external.brightness,
-                                enabled: external.ddcChecked) { display.setExternal($0) }
+                let slots = brightnessSlots
+                if slots.count <= 2 {
+                    ForEach(slots) { slot in
+                        slider(slot)
+                    }
+                } else {
+                    // Từ ba màn trở lên: hai thanh một hàng để ô không cao thêm.
+                    ForEach(Array(stride(from: 0, to: slots.count, by: 2)), id: \.self) { start in
+                        HStack(spacing: sc(12)) {
+                            slider(slots[start])
+                            if start + 1 < slots.count {
+                                slider(slots[start + 1])
+                            } else {
+                                Color.clear.frame(height: sc(22))
+                            }
+                        }
+                    }
                 }
             }
             Spacer(minLength: sc(10))
@@ -49,8 +59,46 @@ struct ControlsTabView: View {
         }
     }
 
+    /// Một thanh độ sáng: màn tích hợp hoặc một màn ngoài.
+    private struct BrightnessSlot: Identifiable {
+        let id: CGDirectDisplayID
+        let icon: String
+        let name: String
+        let value: Float
+        let enabled: Bool
+    }
+
+    private var brightnessSlots: [BrightnessSlot] {
+        var slots: [BrightnessSlot] = []
+        if let value = display.builtInBrightness, let id = display.builtInID {
+            slots.append(BrightnessSlot(id: id, icon: display.externals.isEmpty ? "sun.max.fill" : "laptopcomputer",
+                                        name: "Màn tích hợp", value: value, enabled: true))
+        }
+        for external in display.externals {
+            slots.append(BrightnessSlot(id: external.id, icon: "display", name: external.name,
+                                        value: external.brightness, enabled: external.ddcChecked))
+        }
+        return slots
+    }
+
+    private func slider(_ slot: BrightnessSlot) -> some View {
+        LevelSlider(icon: slot.icon, value: slot.value, enabled: slot.enabled) { value in
+            if CGDisplayIsBuiltin(slot.id) != 0 {
+                display.setBuiltIn(value)
+            } else {
+                display.setExternal(slot.id, value)
+            }
+        }
+        .help(slot.name)
+    }
+
     private var externalDetail: String? {
-        guard let external = display.external else { return nil }
+        let externals = display.externals
+        guard let external = externals.first else { return nil }
+        guard externals.count == 1 else {
+            // Nhiều màn ngoài: tên các màn theo thứ tự thanh (rê chuột lên thanh để xem tên từng màn).
+            return externals.map(\.name).joined(separator: ", ")
+        }
         let method = external.ddcChecked
             ? (external.usesDDC ? "DDC" : "làm tối phần mềm")
             : "đang kiểm tra…"
@@ -65,7 +113,8 @@ struct ControlsTabView: View {
     // MARK: - Độ phân giải
 
     private var resolutions: some View {
-        VStack(alignment: .leading, spacing: sc(12)) {
+        // Từ ba màn trở lên thì các dòng sát nhau hơn một chút cho vừa ô.
+        VStack(alignment: .leading, spacing: display.externals.count > 1 ? sc(8) : sc(12)) {
             if let id = display.builtInID {
                 ResolutionRow(icon: "laptopcomputer",
                               name: "Màn tích hợp",
@@ -73,13 +122,15 @@ struct ControlsTabView: View {
                               onResolution: { display.select($0, for: id) },
                               onRate: { display.selectRate($0, for: id) })
             }
-            if let external = display.external {
-                let id = external.id
-                ResolutionRow(icon: "display",
-                              name: external.name,
-                              modes: display.modes[id],
-                              onResolution: { display.select($0, for: id) },
-                              onRate: { display.selectRate($0, for: id) })
+            if !display.externals.isEmpty {
+                ForEach(display.externals) { external in
+                    let id = external.id
+                    ResolutionRow(icon: "display",
+                                  name: external.name,
+                                  modes: display.modes[id],
+                                  onResolution: { display.select($0, for: id) },
+                                  onRate: { display.selectRate($0, for: id) })
+                }
             } else {
                 Spacer(minLength: 0)
                 HStack(spacing: sc(5)) {

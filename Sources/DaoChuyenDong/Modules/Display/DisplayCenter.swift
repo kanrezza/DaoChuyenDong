@@ -113,7 +113,7 @@ enum DisplayModes {
 
 // MARK: - Trung tâm điều khiển màn hình
 
-struct ExternalDisplay: Equatable {
+struct ExternalDisplay: Equatable, Identifiable {
     let id: CGDirectDisplayID
     var name: String
     var brightness: Float
@@ -122,15 +122,19 @@ struct ExternalDisplay: Equatable {
     var ddcChecked: Bool
 }
 
-/// Độ sáng màn tích hợp + màn ngoài, độ phân giải, tần số quét.
+/// Độ sáng màn tích hợp + các màn ngoài, độ phân giải, tần số quét.
 @MainActor
 final class DisplayCenter: ObservableObject {
     @Published private(set) var builtInBrightness: Float?
-    @Published private(set) var external: ExternalDisplay?
+    /// Màn ngoài đang cắm, theo thứ tự macOS báo. Tắt "Mọi màn ngoài" (Cài đặt → Nhiều màn) thì chỉ màn đầu tiên.
+    @Published private(set) var externals: [ExternalDisplay] = []
     @Published private(set) var modes: [CGDirectDisplayID: ModeInfo] = [:]
 
-    private var ddcWriter: DDCWriter?
-    private var ddcMax: UInt16 = 100
+    /// Màn ngoài đầu tiên (HUD hai hàng khi phím độ sáng chỉnh mọi màn).
+    var external: ExternalDisplay? { externals.first }
+
+    /// Cổng DDC đã ghép với từng màn ngoài, kèm mức độ sáng tối đa của màn đó.
+    private var ddc: [CGDirectDisplayID: (writer: DDCWriter, max: UInt16)] = [:]
     private var probe: Task<Void, Never>?
 
     init() {
@@ -140,48 +144,67 @@ final class DisplayCenter: ObservableObject {
     var builtInID: CGDirectDisplayID? { BuiltInBrightness.displayID }
 
     var canControlAny: Bool {
-        builtInBrightness != nil || external?.ddcChecked == true
+        builtInBrightness != nil || externals.contains { $0.ddcChecked }
     }
 
-    /// Đọc lại màn đang cắm. Gọi khi mở app, khi cắm/rút màn, khi mở tab Màn hình.
+    /// Màn này đã chỉnh độ sáng được chưa (màn ngoài phải thử DDC xong).
+    func canControl(_ id: CGDirectDisplayID) -> Bool {
+        if CGDisplayIsBuiltin(id) != 0 {
+            return builtInBrightness != nil
+        }
+        return externals.first { $0.id == id }?.ddcChecked == true
+    }
+
+    /// Đọc lại màn đang cắm. Gọi khi mở app, khi cắm/rút màn, khi mở tab Màn hình, khi đổi "Mọi màn ngoài".
     func refresh() {
         builtInBrightness = BuiltInBrightness.get()
-        guard let externalID = DisplayList.active().first(where: { CGDisplayIsBuiltin($0) == 0 }) else {
-            external = nil
-            ddcWriter = nil
-            probe?.cancel()
-            return
+        var ids = DisplayList.active().filter { CGDisplayIsBuiltin($0) == 0 }
+        if !AppSettings.shared.allExternalDisplays {
+            ids = Array(ids.prefix(1))
         }
-        if external?.id == externalID { return }
-        external = ExternalDisplay(id: externalID, name: DisplayList.name(for: externalID),
-                                   brightness: 1, usesDDC: false, ddcChecked: false)
-        probeDDC(for: externalID)
+        guard ids != externals.map(\.id) else { return }
+        // Màn vẫn còn cắm thì giữ nguyên (độ sáng, DDC đã thử); màn mới thì thử DDC.
+        var previous: [CGDirectDisplayID: ExternalDisplay] = [:]
+        for display in externals {
+            previous[display.id] = display
+        }
+        externals = ids.map { id in
+            previous[id] ?? ExternalDisplay(id: id, name: DisplayList.name(for: id),
+                                            brightness: 1, usesDDC: false, ddcChecked: false)
+        }
+        ddc = ddc.filter { ids.contains($0.key) }
+        if externals.contains(where: { !$0.ddcChecked }) {
+            probeDDC(for: ids)
+        } else {
+            probe?.cancel()
+        }
     }
 
-    /// Thử nói DDC với màn ngoài (ngoài luồng chính). Không được thì dùng làm tối bằng phần mềm.
-    private func probeDDC(for id: CGDirectDisplayID) {
+    /// Thử nói DDC với các màn ngoài (ngoài luồng chính), ghép mỗi cổng với đúng màn.
+    /// Màn không trả lời thì dùng làm tối bằng phần mềm.
+    private func probeDDC(for ids: [CGDirectDisplayID]) {
         probe?.cancel()
+        let targets = ids.map { DDCMatch.Display(id: $0) }
         probe = Task { @MainActor [weak self] in
-            let result = await Task.detached(priority: .utility) { () -> (service: CFTypeRef, current: UInt16, max: UInt16)? in
-                for service in DDC.externalServices() {
-                    if let reading = DDC.read(service, vcp: DDC.brightness), reading.max > 0 {
-                        return (service, reading.current, reading.max)
-                    }
-                }
-                return nil
+            let found = await Task.detached(priority: .utility) {
+                DDCMatch.match(targets)
             }.value
-            guard let self, !Task.isCancelled, self.external?.id == id else { return }
-            if let result {
-                self.ddcMax = result.max
-                self.ddcWriter = DDCWriter(service: result.service)
-                self.external?.brightness = Float(result.current) / Float(result.max)
-                self.external?.usesDDC = true
-                NSLog("màn ngoài nói được DDC (độ sáng %ld/%ld)", Int(result.current), Int(result.max))
-            } else {
-                self.external?.usesDDC = false
-                NSLog("màn ngoài không trả lời DDC, dùng làm tối bằng phần mềm")
+            guard let self, !Task.isCancelled else { return }
+            for index in self.externals.indices where !self.externals[index].ddcChecked {
+                let id = self.externals[index].id
+                guard ids.contains(id) else { continue }
+                let name = self.externals[index].name
+                if let reading = found[id] {
+                    self.ddc[id] = (writer: DDCWriter(service: reading.service), max: reading.max)
+                    self.externals[index].brightness = Float(reading.current) / Float(reading.max)
+                    self.externals[index].usesDDC = true
+                    NSLog("màn ngoài %@ nói được DDC (độ sáng %ld/%ld)", name, Int(reading.current), Int(reading.max))
+                } else {
+                    self.externals[index].usesDDC = false
+                    NSLog("màn ngoài %@ không trả lời DDC, dùng làm tối bằng phần mềm", name)
+                }
+                self.externals[index].ddcChecked = true
             }
-            self.external?.ddcChecked = true
         }
     }
 
@@ -191,27 +214,39 @@ final class DisplayCenter: ObservableObject {
         builtInBrightness = clamped
     }
 
-    func setExternal(_ value: Float) {
-        guard let current = external, current.ddcChecked else { return }
+    func setExternal(_ id: CGDirectDisplayID, _ value: Float) {
+        guard let index = externals.firstIndex(where: { $0.id == id }), externals[index].ddcChecked else { return }
         let clamped = min(max(value, 0), 1)
-        if current.usesDDC, let ddcWriter {
-            ddcWriter.setBrightness(UInt16((clamped * Float(ddcMax)).rounded()))
+        if externals[index].usesDDC, let port = ddc[id] {
+            port.writer.setBrightness(UInt16((clamped * Float(port.max)).rounded()))
         } else {
             // Làm tối bằng phần mềm: hạ trần màu (không xuống dưới 15% để không tối đen).
             let level = CGGammaValue(max(clamped, 0.15))
-            CGSetDisplayTransferByFormula(current.id, 0, level, 1, 0, level, 1, 0, level, 1)
+            CGSetDisplayTransferByFormula(id, 0, level, 1, 0, level, 1, 0, level, 1)
         }
-        external?.brightness = clamped
+        externals[index].brightness = clamped
     }
 
-    /// Phím độ sáng: chỉnh cả màn tích hợp lẫn màn ngoài.
+    /// Phím độ sáng khi tắt "Độ sáng từng màn": chỉnh màn tích hợp và mọi màn ngoài.
     func adjustAll(by delta: Float) {
         if let builtIn = BuiltInBrightness.get() ?? builtInBrightness {
             setBuiltIn(builtIn + delta)
         }
-        if let current = external, current.ddcChecked {
-            setExternal(current.brightness + delta)
+        for display in externals where display.ddcChecked {
+            setExternal(display.id, display.brightness + delta)
         }
+    }
+
+    /// Phím độ sáng khi bật "Độ sáng từng màn": chỉ chỉnh một màn. Trả độ sáng mới; nil nếu màn đó chưa chỉnh được.
+    func adjust(_ id: CGDirectDisplayID, by delta: Float) -> Float? {
+        if CGDisplayIsBuiltin(id) != 0 {
+            guard let current = BuiltInBrightness.get() ?? builtInBrightness else { return nil }
+            setBuiltIn(current + delta)
+            return builtInBrightness
+        }
+        guard let display = externals.first(where: { $0.id == id }), display.ddcChecked else { return nil }
+        setExternal(id, display.brightness + delta)
+        return externals.first { $0.id == id }?.brightness
     }
 
     func reloadModes() {

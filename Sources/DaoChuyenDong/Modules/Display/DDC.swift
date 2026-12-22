@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import IOKit
 
@@ -32,6 +33,33 @@ enum DDC {
                 .takeRetainedValue() as? String
             guard location == "External", let av = create(kCFAllocatorDefault, service)?.takeRetainedValue() else { continue }
             result.append(av)
+        }
+        return result
+    }
+
+    /// Các cổng màn ngoài có thể nói DDC, kèm thông tin EDID của màn cắm ở cổng đó (để ghép đúng màn khi cắm nhiều
+    /// màn). Trong cây IORegistry, cổng DCPAVServiceProxy nằm sau khung màn (AppleCLCD2 / IOMobileFramebufferShim)
+    /// của nó, nên đi theo thứ tự cây và gán cho mỗi cổng thông tin của khung màn gặp ngay trước đó, như MonitorControl.
+    static func externalPorts() -> [DDCPort] {
+        guard let create else { return [] }
+        let root = IORegistryGetRootEntry(kIOMainPortDefault)
+        defer { IOObjectRelease(root) }
+        var iterator: io_iterator_t = 0
+        guard IORegistryEntryCreateIterator(root, kIOServicePlane, IOOptionBits(kIORegistryIterateRecursively),
+                                            &iterator) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iterator) }
+        var info = DDCPort.Info()
+        var result: [DDCPort] = []
+        while case let entry = IOIteratorNext(iterator), entry != 0 {
+            defer { IOObjectRelease(entry) }
+            if IOObjectConformsTo(entry, "AppleCLCD2") != 0 || IOObjectConformsTo(entry, "IOMobileFramebufferShim") != 0 {
+                info = DDCPort.Info(entry: entry)
+            } else if IOObjectConformsTo(entry, "DCPAVServiceProxy") != 0 {
+                let location = IORegistryEntryCreateCFProperty(entry, "Location" as CFString, kCFAllocatorDefault, 0)?
+                    .takeRetainedValue() as? String
+                guard location == "External", let av = create(kCFAllocatorDefault, entry)?.takeRetainedValue() else { continue }
+                result.append(DDCPort(service: av, info: info, order: result.count))
+            }
         }
         return result
     }
@@ -119,5 +147,121 @@ final class DDCWriter: @unchecked Sendable {
                 _ = DDC.write(service, vcp: DDC.brightness, value: value)
             }
         }
+    }
+}
+
+/// Một cổng DDC của màn ngoài và thông tin EDID của màn cắm vào đó.
+struct DDCPort {
+    struct Info {
+        var edidUUID: String?
+        var productName: String?
+        var serial: Int?
+        var manufacturer: String?
+        var productID: Int?
+
+        init() {}
+
+        /// Đọc từ khung màn (AppleCLCD2 / IOMobileFramebufferShim).
+        init(entry: io_registry_entry_t) {
+            edidUUID = IORegistryEntryCreateCFProperty(entry, "EDID UUID" as CFString, kCFAllocatorDefault, 0)?
+                .takeRetainedValue() as? String
+            let attributes = IORegistryEntryCreateCFProperty(entry, "DisplayAttributes" as CFString, kCFAllocatorDefault, 0)?
+                .takeRetainedValue() as? [String: Any]
+            let product = attributes?["ProductAttributes"] as? [String: Any]
+            productName = product?["ProductName"] as? String
+            serial = (product?["SerialNumber"] as? NSNumber)?.intValue
+            manufacturer = product?["ManufacturerID"] as? String
+            productID = (product?["ProductID"] as? NSNumber)?.intValue
+        }
+    }
+
+    let service: CFTypeRef
+    let info: Info
+    /// Thứ tự trong cây IORegistry (dùng khi hai màn giống hệt nhau, không phân biệt được).
+    let order: Int
+}
+
+/// Ghép cổng DDC với đúng màn ngoài khi cắm nhiều màn: so hãng, mã sản phẩm, số serial, tên trong EDID với
+/// thông tin macOS báo cho từng màn. Chỉ một màn ngoài thì lấy cổng đầu tiên trả lời được, như trước.
+enum DDCMatch {
+    /// Thông tin một màn ngoài theo macOS (đọc ở luồng chính rồi mới chuyển sang luồng nền).
+    struct Display: Sendable {
+        let id: CGDirectDisplayID
+        let vendor: UInt32
+        let model: UInt32
+        let serial: UInt32
+        let name: String
+
+        @MainActor init(id: CGDirectDisplayID) {
+            self.id = id
+            vendor = CGDisplayVendorNumber(id)
+            model = CGDisplayModelNumber(id)
+            serial = CGDisplaySerialNumber(id)
+            name = DisplayList.name(for: id)
+        }
+    }
+
+    /// Cổng đã ghép và độ sáng đọc được lúc thử.
+    struct Reading: @unchecked Sendable {
+        let service: CFTypeRef
+        let current: UInt16
+        let max: UInt16
+    }
+
+    /// Chậm (mỗi lần đọc DDC mất chục ms): chỉ gọi ngoài luồng chính.
+    static func match(_ displays: [Display]) -> [CGDirectDisplayID: Reading] {
+        // Chỉ giữ cổng trả lời được độ sáng (cổng trống, màn không hỗ trợ DDC thì bỏ).
+        var ports: [(port: DDCPort, reading: Reading)] = []
+        for port in DDC.externalPorts() {
+            if let value = DDC.read(port.service, vcp: DDC.brightness), value.max > 0 {
+                ports.append((port, Reading(service: port.service, current: value.current, max: value.max)))
+            }
+        }
+        var result: [CGDirectDisplayID: Reading] = [:]
+        var taken = Set<Int>()
+        for display in displays {
+            // Điểm bằng nhau thì max(by:) giữ cổng đứng trước trong cây.
+            let best = ports
+                .filter { !taken.contains($0.port.order) }
+                .max { score($0.port.info, display) < score($1.port.info, display) }
+            guard let best else { break }
+            taken.insert(best.port.order)
+            result[display.id] = best.reading
+        }
+        return result
+    }
+
+    private static func score(_ info: DDCPort.Info, _ display: Display) -> Int {
+        var score = 0
+        if let serial = info.serial, serial != 0, UInt32(truncatingIfNeeded: serial) == display.serial {
+            score += 3
+        }
+        if let name = info.productName, !name.isEmpty, name == display.name {
+            score += 2
+        }
+        if let productID = info.productID, UInt32(truncatingIfNeeded: productID) == display.model {
+            score += 1
+        }
+        if let manufacturer = info.manufacturer, let vendor = eisa(manufacturer), vendor == display.vendor {
+            score += 1
+        }
+        if let uuid = info.edidUUID?.uppercased(), uuid.count >= 8 {
+            // EDID UUID bắt đầu bằng mã hãng (4 số hex) rồi mã sản phẩm (2 byte, byte thấp trước).
+            if uuid.hasPrefix(String(format: "%04X", display.vendor)) {
+                score += 1
+            }
+            let product = String(format: "%02X%02X", display.model & 0xFF, (display.model >> 8) & 0xFF)
+            if uuid.dropFirst(4).hasPrefix(product) {
+                score += 1
+            }
+        }
+        return score
+    }
+
+    /// Mã hãng 3 chữ cái trong EDID (DEL, SAM…) đổi ra số như CGDisplayVendorNumber trả về.
+    private static func eisa(_ code: String) -> UInt32? {
+        let letters = Array(code.uppercased().utf8)
+        guard letters.count == 3, letters.allSatisfy({ $0 >= 65 && $0 <= 90 }) else { return nil }
+        return letters.reduce(UInt32(0)) { ($0 << 5) | UInt32($1 - 64) }
     }
 }
