@@ -43,13 +43,18 @@ enum SpaceSupport {
 
     /// Đưa đúng cửa sổ này lên trước, kể cả khi nó ở Space khác: macOS chuyển sang Space đó.
     /// Trả false nếu bản macOS này không có các hàm cần dùng (khi đó gọi activate() của app thay thế).
+    ///
+    /// makeKey: gửi thêm hai bản ghi sự kiện chuột (bấm xuống / nhả) vào cửa sổ để ép nó thành cửa sổ chính, cách
+    /// yabai/AltTab dùng. Trên macOS 26, cửa sổ đang lấp đầy màn hình (kéo lên mép trên) bị bấm là tự thu về kích thước
+    /// cũ, và hai bản ghi này có thể bị tính như một cú bấm. Vì vậy chỉ dùng làm dự phòng khi cách thường chưa đưa được cửa sổ lên.
     @discardableResult
-    static func focus(windowID: CGWindowID, pid: pid_t) -> Bool {
+    static func focus(windowID: CGWindowID, pid: pid_t, makeKey: Bool) -> Bool {
         guard let setFrontProcess, let postEventRecord, let processForPID else { return false }
         var psn = ProcessSerialNumber(highLongOfPSN: 0, lowLongOfPSN: 0)
         guard processForPID(pid, &psn) == OSStatus(noErr) else { return false }
         // 0x200: thao tác do người dùng (kCPSUserGenerated).
         _ = setFrontProcess(&psn, windowID, 0x200)
+        guard makeKey else { return true }
         // Làm cửa sổ thành cửa sổ chính của app: hai bản ghi sự kiện theo đúng bố cục yabai/AltTab dùng.
         var id = windowID
         for phase: UInt8 in [0x01, 0x02] {

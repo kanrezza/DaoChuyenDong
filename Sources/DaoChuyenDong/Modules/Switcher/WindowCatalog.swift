@@ -294,8 +294,9 @@ enum WindowCatalog {
                     element = findElement(of: item)
                 }
             }
-            // Lệnh đưa lên và lệnh raise đi liền nhau, như AltTab.
-            let viaSkyLight = SpaceSupport.focus(windowID: item.id, pid: item.pid)
+            // Lệnh đưa lên và lệnh raise đi liền nhau, như AltTab. Cú bấm giả (makeKey) chỉ dùng từ lần thử thứ hai:
+            // trên macOS 26 nó có thể làm cửa sổ đang lấp đầy màn hình tự thu nhỏ lại.
+            let viaSkyLight = SpaceSupport.focus(windowID: item.id, pid: item.pid, makeKey: attempt > 1)
             if let element {
                 raise(element)
             } else if item.onOtherSpace {
