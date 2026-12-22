@@ -6,41 +6,18 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @State private var launchAtLogin = false
+    /// Ô bên trái: các tính năng, hoặc các tuỳ chọn khi dùng nhiều màn hình.
+    @State private var page: SettingsPage = .features
 
     var body: some View {
         HStack(spacing: sc(10)) {
-            // Tám công tắc chia hai cột cho gọn: cột trái là phần chính, cột phải là các loại thông báo.
             VStack(alignment: .leading, spacing: sc(1)) {
-                SettingsSectionTitle(text: "Tính năng")
-                HStack(alignment: .top, spacing: sc(14)) {
-                    VStack(alignment: .leading, spacing: sc(1)) {
-                        SettingToggleRow(icon: "music.note", tint: Color(red: 1, green: 0.27, blue: 0.42),
-                                         title: "Nhạc", isOn: $settings.musicEnabled)
-                            .help("Bìa đĩa, sóng nhạc, nút điều khiển trên notch")
-                        SettingToggleRow(icon: "speaker.wave.2.fill", tint: Color(red: 0.39, green: 0.47, blue: 0.62),
-                                         title: "HUD phím", isOn: $settings.mediaKeysEnabled)
-                            .help("HUD âm lượng và độ sáng dưới notch")
-                        SettingToggleRow(icon: "rectangle.on.rectangle", tint: Color(red: 0.55, green: 0.42, blue: 1),
-                                         title: "⌥Tab", isOn: $settings.switcherEnabled)
-                            .help("Bảng chuyển cửa sổ có ảnh xem trước")
-                        SettingToggleRow(icon: "bell.fill", tint: .orange,
-                                         title: "Spotless", isOn: $settings.spotlessEnabled)
-                            .help("Cảnh báo từ Spotless Mac")
-                    }
-                    VStack(alignment: .leading, spacing: sc(1)) {
-                        SettingToggleRow(icon: "bolt.fill", tint: .green,
-                                         title: "Pin & tai nghe", isOn: $settings.deviceAlertsEnabled)
-                            .help("Cắm sạc, pin yếu 20% / 10%, kết nối tai nghe Bluetooth")
-                        SettingToggleRow(icon: "arrow.down.circle.fill", tint: .blue,
-                                         title: "Tải xong file", isOn: $settings.downloadsEnabled)
-                            .help("Báo khi file trong thư mục Tải về vừa tải xong")
-                        SettingToggleRow(icon: "video.fill", tint: Color(red: 0.2, green: 0.78, blue: 0.35),
-                                         title: "Camera & micro", isOn: $settings.privacyEnabled)
-                            .help("Chấm xanh khi camera bật, chấm cam khi micro bật")
-                        SettingToggleRow(icon: "camera.viewfinder", tint: .red,
-                                         title: "Chụp & quay", isOn: $settings.captureEnabled)
-                            .help("Ảnh vừa chụp màn hình, đang quay màn hình")
-                    }
+                SettingsPagePicker(page: $page)
+                switch page {
+                case .features:
+                    featureColumns
+                case .screens:
+                    screenColumns
                 }
             }
             .compactTile()
@@ -57,8 +34,11 @@ struct SettingsView: View {
                           ? "Tự mở Đảo Chuyển Động khi đăng nhập"
                           : "Cài bằng scripts/dev.sh run (vào /Applications) để bật")
                 SettingToggleRow(icon: "display", tint: Color(red: 0.25, green: 0.55, blue: 1),
-                                 title: "Ưu tiên màn ngoài", isOn: $settings.preferExternalScreen)
-                    .help("Cắm màn ngoài là notch tự chuyển sang đó, rút ra thì về lại MacBook")
+                                 title: "Ưu tiên màn ngoài", isOn: $settings.preferExternalScreen,
+                                 enabled: !settings.islandFollowsMouse)
+                    .help(settings.islandFollowsMouse
+                          ? "Đang bật Đảo theo màn (Nhiều màn): đảo đi theo chuột"
+                          : "Cắm màn ngoài là notch tự chuyển sang đó, rút ra thì về lại MacBook")
                 scaleRow
                 pomodoroRow
                 Spacer(minLength: 0)
@@ -78,6 +58,68 @@ struct SettingsView: View {
         }
         .onAppear {
             launchAtLogin = LaunchAtLogin.isEnabled
+        }
+    }
+
+    /// Tám công tắc chia hai cột cho gọn: cột trái là phần chính, cột phải là các loại thông báo.
+    private var featureColumns: some View {
+        HStack(alignment: .top, spacing: sc(14)) {
+            VStack(alignment: .leading, spacing: sc(1)) {
+                SettingToggleRow(icon: "music.note", tint: Color(red: 1, green: 0.27, blue: 0.42),
+                                 title: "Nhạc", isOn: $settings.musicEnabled)
+                    .help("Bìa đĩa, sóng nhạc, nút điều khiển trên notch")
+                SettingToggleRow(icon: "speaker.wave.2.fill", tint: Color(red: 0.39, green: 0.47, blue: 0.62),
+                                 title: "HUD phím", isOn: $settings.mediaKeysEnabled)
+                    .help("HUD âm lượng và độ sáng dưới notch")
+                SettingToggleRow(icon: "rectangle.on.rectangle", tint: Color(red: 0.55, green: 0.42, blue: 1),
+                                 title: "⌥Tab", isOn: $settings.switcherEnabled)
+                    .help("Bảng chuyển cửa sổ có ảnh xem trước")
+                SettingToggleRow(icon: "bell.fill", tint: .orange,
+                                 title: "Spotless", isOn: $settings.spotlessEnabled)
+                    .help("Cảnh báo từ Spotless Mac")
+            }
+            VStack(alignment: .leading, spacing: sc(1)) {
+                SettingToggleRow(icon: "bolt.fill", tint: .green,
+                                 title: "Pin & tai nghe", isOn: $settings.deviceAlertsEnabled)
+                    .help("Cắm sạc, pin yếu 20% / 10%, kết nối tai nghe Bluetooth")
+                SettingToggleRow(icon: "arrow.down.circle.fill", tint: .blue,
+                                 title: "Tải xong file", isOn: $settings.downloadsEnabled)
+                    .help("Báo khi file trong thư mục Tải về vừa tải xong")
+                SettingToggleRow(icon: "video.fill", tint: Color(red: 0.2, green: 0.78, blue: 0.35),
+                                 title: "Camera & micro", isOn: $settings.privacyEnabled)
+                    .help("Chấm xanh khi camera bật, chấm cam khi micro bật")
+                SettingToggleRow(icon: "camera.viewfinder", tint: .red,
+                                 title: "Chụp & quay", isOn: $settings.captureEnabled)
+                    .help("Ảnh vừa chụp màn hình, đang quay màn hình")
+            }
+        }
+    }
+
+    /// Dùng nhiều màn hình: HUD, đảo, độ sáng, tab Điều khiển và ⌥Tab theo màn.
+    private var screenColumns: some View {
+        HStack(alignment: .top, spacing: sc(14)) {
+            VStack(alignment: .leading, spacing: sc(1)) {
+                SettingToggleRow(icon: "slider.horizontal.3", tint: Color(red: 0.39, green: 0.47, blue: 0.62),
+                                 title: "HUD theo màn", isOn: $settings.hudFollowsMouse)
+                    .help("HUD âm lượng và độ sáng hiện ở màn đang có chuột")
+                SettingToggleRow(icon: "menubar.rectangle", tint: Color(red: 0.25, green: 0.55, blue: 1),
+                                 title: "Đảo theo màn", isOn: $settings.islandFollowsMouse)
+                    .help("Dynamic Island chuyển sang màn đang có chuột (bỏ qua Ưu tiên màn ngoài)")
+                SettingToggleRow(icon: "sun.max.fill", tint: .orange,
+                                 title: "Độ sáng từng màn", isOn: $settings.brightnessPerScreen)
+                    .help("Phím độ sáng chỉ chỉnh màn đang có chuột; tắt thì chỉnh mọi màn cùng lúc")
+                SettingToggleRow(icon: "display.2", tint: Color(red: 0.2, green: 0.7, blue: 0.75),
+                                 title: "Mọi màn ngoài", isOn: $settings.allExternalDisplays)
+                    .help("Tab Điều khiển có độ sáng và độ phân giải cho từng màn ngoài")
+            }
+            VStack(alignment: .leading, spacing: sc(1)) {
+                SettingToggleRow(icon: "rectangle.split.2x1", tint: Color(red: 0.55, green: 0.42, blue: 1),
+                                 title: "⌥Tab màn này", isOn: $settings.switcherThisScreen)
+                    .help("Bảng ⌥Tab chỉ hiện cửa sổ nằm ở màn đang có chuột")
+                SettingToggleRow(icon: "arrow.right.square", tint: Color(red: 0.55, green: 0.42, blue: 1),
+                                 title: "⌥Tab đẩy màn", isOn: $settings.switcherMoveKey)
+                    .help("Trong bảng ⌥Tab, bấm S để đẩy cửa sổ đang chọn sang màn kế bên")
+            }
         }
     }
 
@@ -133,6 +175,50 @@ struct SettingsView: View {
 
     private static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+    }
+}
+
+enum SettingsPage {
+    case features
+    case screens
+}
+
+/// Đầu ô bên trái: hai nút dạng viên thuốc (như hàng tab trên cùng) để đổi giữa "Tính năng" và "Nhiều màn".
+struct SettingsPagePicker: View {
+    @Binding var page: SettingsPage
+
+    var body: some View {
+        HStack(spacing: sc(2)) {
+            item("Tính năng", icon: "switch.2", .features)
+            item("Nhiều màn", icon: "display.2", .screens)
+        }
+        .padding(sc(2))
+        .background(Capsule().fill(Color.white.opacity(0.06)))
+        .padding(.bottom, sc(3))
+    }
+
+    private func item(_ title: String, icon: String, _ value: SettingsPage) -> some View {
+        let selected = page == value
+        return Button {
+            withAnimation(.easeOut(duration: 0.15)) {
+                page = value
+            }
+        } label: {
+            HStack(spacing: sc(4)) {
+                Image(systemName: icon)
+                    .font(.system(size: sc(9), weight: .semibold))
+                Text(title)
+                    .font(.system(size: sc(11), weight: selected ? .semibold : .medium))
+            }
+            .foregroundStyle(selected ? Color.white : Color(white: 0.56))
+            .padding(.horizontal, sc(9))
+            .padding(.vertical, sc(3))
+            .background(Capsule().fill(selected ? Color(white: 0.23) : Color.clear))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(value == .screens ? "Tuỳ chọn khi dùng nhiều màn hình" : "Bật/tắt từng tính năng")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

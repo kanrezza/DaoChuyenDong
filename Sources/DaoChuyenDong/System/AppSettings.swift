@@ -24,6 +24,20 @@ final class AppSettings: ObservableObject {
     @Published var captureEnabled: Bool { didSet { save(captureEnabled, Key.capture) } }
     /// Có màn ngoài thì đặt Dynamic Island ở màn ngoài (cắm cáp tự chuyển sang, rút cáp về MacBook).
     @Published var preferExternalScreen: Bool { didSet { save(preferExternalScreen, Key.externalScreen) } }
+
+    // Nhiều màn hình
+    /// HUD âm lượng / độ sáng hiện ở màn đang có chuột (không chỉ ở màn có đảo).
+    @Published var hudFollowsMouse: Bool { didSet { save(hudFollowsMouse, Key.hudFollowsMouse) } }
+    /// Dynamic Island chuyển sang màn đang có chuột (bật thì không xét "Ưu tiên màn ngoài").
+    @Published var islandFollowsMouse: Bool { didSet { save(islandFollowsMouse, Key.islandFollowsMouse) } }
+    /// Phím độ sáng chỉ chỉnh màn đang có chuột; tắt thì chỉnh mọi màn cùng lúc.
+    @Published var brightnessPerScreen: Bool { didSet { save(brightnessPerScreen, Key.brightnessPerScreen) } }
+    /// Tab Điều khiển có độ sáng, độ phân giải cho từng màn ngoài; tắt thì chỉ màn ngoài đầu tiên.
+    @Published var allExternalDisplays: Bool { didSet { save(allExternalDisplays, Key.allExternalDisplays) } }
+    /// Bảng ⌥Tab chỉ hiện cửa sổ nằm ở màn đang có chuột.
+    @Published var switcherThisScreen: Bool { didSet { save(switcherThisScreen, Key.switcherThisScreen) } }
+    /// Trong bảng ⌥Tab, ⌥S đẩy cửa sổ đang chọn sang màn kế bên.
+    @Published var switcherMoveKey: Bool { didSet { save(switcherMoveKey, Key.switcherMoveKey) } }
     /// Kích cỡ island: 1 = vừa; lớn hơn thì phóng to đều cả island (chữ vẫn nét).
     @Published var islandScale: Double {
         didSet {
@@ -57,6 +71,12 @@ final class AppSettings: ObservableObject {
         static let privacy = "settings.privacy"
         static let capture = "settings.capture"
         static let externalScreen = "settings.preferExternalScreen"
+        static let hudFollowsMouse = "settings.hudFollowsMouse"
+        static let islandFollowsMouse = "settings.islandFollowsMouse"
+        static let brightnessPerScreen = "settings.brightnessPerScreen"
+        static let allExternalDisplays = "settings.allExternalDisplays"
+        static let switcherThisScreen = "settings.switcherThisScreen"
+        static let switcherMoveKey = "settings.switcherMoveKey"
         static let scale = "settings.islandScale"
         static let focus = "settings.focusMinutes"
         static let breakTime = "settings.breakMinutes"
@@ -73,6 +93,12 @@ final class AppSettings: ObservableObject {
         privacyEnabled = defaults.object(forKey: Key.privacy) as? Bool ?? true
         captureEnabled = defaults.object(forKey: Key.capture) as? Bool ?? true
         preferExternalScreen = defaults.object(forKey: Key.externalScreen) as? Bool ?? true
+        hudFollowsMouse = defaults.object(forKey: Key.hudFollowsMouse) as? Bool ?? true
+        islandFollowsMouse = defaults.object(forKey: Key.islandFollowsMouse) as? Bool ?? false
+        brightnessPerScreen = defaults.object(forKey: Key.brightnessPerScreen) as? Bool ?? true
+        allExternalDisplays = defaults.object(forKey: Key.allExternalDisplays) as? Bool ?? true
+        switcherThisScreen = defaults.object(forKey: Key.switcherThisScreen) as? Bool ?? false
+        switcherMoveKey = defaults.object(forKey: Key.switcherMoveKey) as? Bool ?? true
         let savedScale = defaults.object(forKey: Key.scale) as? Double ?? 1
         let scale = min(max(savedScale, 1), Self.maxScale)
         islandScale = scale
