@@ -17,6 +17,8 @@ final class SwitcherController: NSObject {
     private let hotKeys = HotKeyCenter()
     private let model = SwitcherModel()
     private let thumbnailer = WindowThumbnailer()
+    /// Nuốt các phím bảng không dùng trong lúc bảng mở, để chúng không gõ vào app bên dưới.
+    private let keyGuard = SwitcherKeyGuard()
     private var panel: NSPanel?
     private var sessionKeys: [UInt32] = []
     /// ⌥Tab và ⇧⌥Tab (đăng ký suốt lúc bật).
@@ -132,6 +134,7 @@ final class SwitcherController: NSObject {
 
     private func close() {
         isOpen = false
+        keyGuard.stop()
         modifierWatch?.cancel()
         modifierWatch = nil
         captureTask?.cancel()
@@ -151,7 +154,7 @@ final class SwitcherController: NSObject {
     private func registerSessionKeys() {
         let option = optionKey
         let columns = SwitcherLayout.columns(for: model.items.count)
-        var bindings: [(Int, () -> Void)] = [
+        let bindings: [(Int, () -> Void)] = [
             (kVK_LeftArrow, { [weak self] in self?.move(by: -1) }),
             (kVK_RightArrow, { [weak self] in self?.move(by: 1) }),
             (kVK_UpArrow, { [weak self] in self?.move(by: -columns, wrap: false) }),
@@ -159,20 +162,21 @@ final class SwitcherController: NSObject {
             (kVK_ANSI_W, { [weak self] in self?.closeSelectedWindow() }),
             (kVK_ANSI_M, { [weak self] in self?.minimizeSelectedWindow() }),
             (kVK_ANSI_Q, { [weak self] in self?.quitSelectedApp() }),
+            // Luôn đăng ký S (kể cả khi chỉ có một màn), không thì ⌥S lọt xuống app bên dưới thành chữ "ß".
+            (kVK_ANSI_S, { [weak self] in self?.moveSelectedToNextScreen() }),
             (kVK_Escape, { [weak self] in self?.cancel() }),
             (kVK_Return, { [weak self] in
                 guard let self else { return }
                 self.commit(index: self.model.selected)
             }),
         ]
-        if model.canMoveScreens {
-            bindings.append((kVK_ANSI_S, { [weak self] in self?.moveSelectedToNextScreen() }))
-        }
         for (key, action) in bindings {
             if let id = hotKeys.register(keyCode: key, modifiers: option, handler: action) {
                 sessionKeys.append(id)
             }
         }
+        // Mọi phím khác bị nuốt cho tới khi đóng bảng. Tab (⌥Tab / ⇧⌥Tab) luôn được đi qua.
+        keyGuard.start(allowing: bindings.map { $0.0 } + [kVK_Tab])
     }
 
     private func move(by delta: Int, wrap: Bool = true) {
@@ -210,8 +214,9 @@ final class SwitcherController: NSObject {
     }
 
     /// ⌥S: đẩy cửa sổ đang chọn sang màn kế bên. Bảng vẫn mở; nhả ⌥ là chuyển tới cửa sổ đó ở màn mới.
+    /// Đang tắt trong Cài đặt, chỉ có một màn hay cửa sổ không đẩy được thì kêu "bíp".
     private func moveSelectedToNextScreen() {
-        guard model.items.indices.contains(model.selected),
+        guard model.canMoveScreens, model.items.indices.contains(model.selected),
               WindowCatalog.moveToNextScreen(model.items[model.selected]) else {
             NSSound.beep()
             return
