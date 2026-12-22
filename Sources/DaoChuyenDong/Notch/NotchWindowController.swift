@@ -22,6 +22,11 @@ final class NotchWindowController: NSObject {
     private var subscriptions = Set<AnyCancellable>()
     /// Màn island đang nằm (để biết khi nào thật sự chuyển màn).
     private var currentDisplayID: CGDirectDisplayID?
+    /// HUD trên màn đang có chuột khi màn đó không có đảo (Cài đặt → Nhiều màn → HUD theo màn).
+    private let screenHUD = ScreenHUDController()
+    /// Đảo theo màn: màn chuột vừa sang, đợi chuột dừng ở đó một chút rồi mới dời đảo.
+    private var followCandidate: CGDirectDisplayID?
+    private var followTask: Task<Void, Never>?
 
     init(screen: NSScreen) {
         let model = NotchViewModel(geometry: NotchGeometry(screen: screen))
@@ -167,6 +172,27 @@ final class NotchWindowController: NSObject {
             }
         }.store(in: &subscriptions)
 
+        // Bật/tắt "Đảo theo màn": bật thì theo màn đang có chuột, tắt thì về màn theo "Ưu tiên màn ngoài".
+        // Chỉ dời khi đổi màn thật, để trang Cài đặt đang mở không bị đóng lại ngay lúc bấm.
+        settings.$islandFollowsMouse.dropFirst().removeDuplicates().sink { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                NotchGeometry.followedDisplayID = AppSettings.shared.islandFollowsMouse
+                    ? NSScreen.withMouse?.displayID
+                    : nil
+                if NotchGeometry.targetScreen()?.displayID != self.currentDisplayID {
+                    self.screensChanged()
+                }
+            }
+        }.store(in: &subscriptions)
+
+        // Bật/tắt "Mọi màn ngoài": đọc lại danh sách màn ngoài cho tab Điều khiển.
+        settings.$allExternalDisplays.dropFirst().removeDuplicates().sink { [weak self] _ in
+            Task { @MainActor in
+                self?.model.display.refresh()
+            }
+        }.store(in: &subscriptions)
+
         // Đổi Kích cỡ: island tự co giãn (sc() + notch ảo tính theo cỡ). Ở đây chỉ cập nhật vùng rê chuột,
         // đợi một nhịp vì publisher báo trước khi giá trị được gán.
         settings.$islandScale.dropFirst().removeDuplicates().sink { [weak self] _ in
@@ -222,18 +248,42 @@ final class NotchWindowController: NSObject {
                 AudioVolume.setVolume(level)
             }
             model.sound.update(level: level, muted: muted)
-            model.showHUD(.volume(level: level, muted: muted))
+            showHUD(.volume(level: level, muted: muted))
             return true
         case .brightnessUp, .brightnessDown:
             let display = model.display
             guard display.canControlAny else { return false }
+            let delta = key == .brightnessUp ? step : -step
+            if AppSettings.shared.brightnessPerScreen, NSScreen.screens.count > 1,
+               let screen = NSScreen.withMouse, let id = screen.displayID {
+                // Độ sáng từng màn: chỉ chỉnh màn đang có chuột. Màn đó chưa chỉnh được (đang thử DDC…) thì để
+                // macOS tự xử lý phím như thường.
+                guard display.canControl(id) else { return false }
+                guard isDown, let value = display.adjust(id, by: delta) else { return true }
+                let builtIn = CGDisplayIsBuiltin(id) != 0
+                showHUD(.brightness(builtIn: builtIn ? value : nil,
+                                    external: builtIn ? nil : value,
+                                    externalName: builtIn ? nil : screen.localizedName))
+                return true
+            }
             guard isDown else { return true }
-            display.adjustAll(by: key == .brightnessUp ? step : -step)
-            model.showHUD(.brightness(builtIn: display.builtInBrightness,
-                                      external: display.external?.ddcChecked == true ? display.external?.brightness : nil,
-                                      externalName: display.external?.name))
+            display.adjustAll(by: delta)
+            showHUD(.brightness(builtIn: display.builtInBrightness,
+                                external: display.external?.ddcChecked == true ? display.external?.brightness : nil,
+                                externalName: display.external?.name))
             return true
         }
+    }
+
+    /// HUD hiện ở đảo, hoặc ở màn đang có chuột nếu màn đó không có đảo và đang bật "HUD theo màn".
+    private func showHUD(_ info: HUDInfo) {
+        if AppSettings.shared.hudFollowsMouse, NSScreen.screens.count > 1,
+           let screen = NSScreen.withMouse, let id = screen.displayID, id != currentDisplayID {
+            screenHUD.show(info, on: screen)
+            return
+        }
+        screenHUD.hide()
+        model.showHUD(info)
     }
 
     private static func frame(for model: NotchViewModel) -> NSRect {
@@ -250,6 +300,31 @@ final class NotchWindowController: NSObject {
             model.endDragOut()
         }
         updateMouse()
+        followMouseScreen()
+    }
+
+    /// Đảo theo màn: chuột sang màn khác và dừng ở đó 0,4 giây thì dời đảo sang. Đảo đang mở, đang hiện HUD hay
+    /// thông báo thì đợi nó thu gọn rồi mới dời (lần rê chuột sau). Chỉ so một hình chữ nhật mỗi lần chuột di chuyển.
+    private func followMouseScreen() {
+        guard AppSettings.shared.islandFollowsMouse, NSScreen.screens.count > 1,
+              let id = NSScreen.withMouse?.displayID else { return }
+        guard id != currentDisplayID else {
+            followTask?.cancel()
+            followCandidate = nil
+            return
+        }
+        guard id != followCandidate else { return }
+        followCandidate = id
+        followTask?.cancel()
+        followTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.followCandidate = nil
+            guard self.model.state == .closed, self.model.activity == nil,
+                  NSScreen.withMouse?.displayID == id else { return }
+            NotchGeometry.followedDisplayID = id
+            self.screensChanged()
+        }
     }
 
     /// Chuột có nằm trong vùng island không: quyết định mở/thu,

@@ -32,13 +32,22 @@ struct NotchGeometry {
         }
     }
 
+    /// Màn đảo đang theo khi bật "Đảo theo màn" (Cài đặt → Nhiều màn). Bộ điều khiển đảo đặt giá trị này khi chuột
+    /// đã dừng ở một màn khác, rồi mới dời đảo; đọc ở đây để mọi phần (đo toàn màn hình…) cùng thấy một màn.
+    @MainActor static var followedDisplayID: CGDirectDisplayID?
+
     /// Màn để đặt Dynamic Island, theo Cài đặt:
+    /// - "Đảo theo màn" bật: màn chuột vừa dừng lại (followedDisplayID);
     /// - "Ưu tiên màn ngoài" bật: có màn ngoài thì dùng màn ngoài (cắm cáp là tự chuyển sang, rút là về MacBook);
     /// - tắt: luôn ở màn tích hợp có notch.
     /// Gập máy dùng màn ngoài (không còn màn tích hợp) thì dĩ nhiên dùng màn ngoài.
     @MainActor
     static func targetScreen() -> NSScreen? {
         let screens = NSScreen.screens
+        if AppSettings.shared.islandFollowsMouse, let id = followedDisplayID,
+           let followed = screens.first(where: { $0.displayID == id }) {
+            return followed
+        }
         let builtIn = screens.first(where: { $0.isBuiltIn })
         let externals = screens.filter { !$0.isBuiltIn }
         // Nhiều màn ngoài: lấy màn chính (có menu bar theo Cài đặt màn hình) nếu là màn ngoài, không thì màn lớn nhất.
@@ -52,6 +61,12 @@ struct NotchGeometry {
 }
 
 extension NSScreen {
+    /// Màn đang có con trỏ chuột.
+    @MainActor static var withMouse: NSScreen? {
+        let mouse = NSEvent.mouseLocation
+        return screens.first { NSMouseInRect(mouse, $0.frame, false) }
+    }
+
     var displayID: CGDirectDisplayID? {
         deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
     }
@@ -66,6 +81,13 @@ extension NSScreen {
     var cgFrame: CGRect {
         let primaryHeight = NSScreen.screens.first?.frame.height ?? frame.height
         return CGRect(x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height)
+    }
+
+    /// Vùng dùng được (trừ menu bar, Dock) theo toạ độ của CGWindowList / Accessibility.
+    var cgVisibleFrame: CGRect {
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? frame.height
+        return CGRect(x: visibleFrame.minX, y: primaryHeight - visibleFrame.maxY,
+                      width: visibleFrame.width, height: visibleFrame.height)
     }
 
     /// Vùng notch thật theo toạ độ màn hình; nil nếu màn này không có notch.
