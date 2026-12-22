@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="Support/AppIcon.png" width="128" alt="Biểu tượng Đảo Chuyển Động">
+
 # Đảo Chuyển Động
 
 **Dynamic Island cho macOS: nhẹ, chạy hoàn toàn trên máy, giao diện tiếng Việt.**

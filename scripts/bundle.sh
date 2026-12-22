@@ -18,6 +18,8 @@ mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources" "$OUT/Contents/Framewor
 cp "$BIN_DIR/$APP" "$OUT/Contents/MacOS/$APP"
 cp "$BIN_DIR/$MEDIA_LIB" "$OUT/Contents/Frameworks/$MEDIA_LIB"
 cp Support/Info.plist "$OUT/Contents/Info.plist"
+# Biểu tượng app (vẽ bằng scripts/draw-icon.py).
+cp Support/AppIcon.icns "$OUT/Contents/Resources/AppIcon.icns"
 
 # Chọn chữ ký: SIGN_ID (nếu đặt) → chứng chỉ "DaoChuyenDong Dev" (tạo bằng scripts/make-cert.sh)
 # → Apple Development → ad-hoc. Chữ ký ổn định giúp macOS giữ quyền Trợ năng / Ghi màn hình qua các lần build.

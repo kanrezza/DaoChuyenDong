@@ -49,6 +49,8 @@ case "${1:-run}" in
     pkill -x "$APP" || true
     rm -rf "/Applications/$APP.app"
     ditto "$BUNDLE" "/Applications/$APP.app"
+    # Báo Finder vẽ lại biểu tượng (không thì có thể vẫn hiện biểu tượng cũ đã lưu đệm).
+    touch "/Applications/$APP.app"
     open "/Applications/$APP.app"
     echo "Đã cài vào /Applications/$APP.app và mở từ ổ trong."
     ;;
