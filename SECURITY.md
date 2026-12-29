@@ -17,7 +17,7 @@ kiểm chứng được trong mã nguồn ở repo này, và phần lớn bạn 
 |---|---|
 | Gửi dữ liệu ra ngoài | Không có code mạng (không URLSession, socket hay thư viện mạng nào). Chặn mạng của app bằng LuLu hay Little Snitch thì app vẫn chạy y như cũ. |
 | Ghi lại phím gõ | App có hai chỗ nghe bàn phím, đều không ghi lại gì: (1) chỉ các phím âm lượng và độ sáng, để hiện HUD; (2) chỉ trong lúc bảng ⌥Tab đang mở (vài giây), để các phím không lọt xuống app bên dưới, đóng bảng là tắt ngay. Phím chữ bạn gõ hằng ngày không đi qua app. |
-| Chụp hay quay màn hình | Ảnh xem trước trong ⌥Tab chỉ chụp lúc bảng đang mở. App giữ vài ảnh gần nhất trong bộ nhớ cho lần mở sau nhanh hơn, tắt app là mất; không bao giờ ghi ra ổ đĩa. |
+| Chụp hay quay màn hình | Ảnh xem trước trong ⌥Tab chỉ chụp lúc bảng đang mở. App giữ vài ảnh gần nhất trong bộ nhớ cho lần mở sau nhanh hơn, và xoá hết khi bạn khoá máy hay màn hình ngủ; không bao giờ ghi ra ổ đĩa. |
 | Bật camera, micro | Không. App chỉ hỏi macOS "camera/micro có đang được app nào dùng không" để hiện chấm xanh/cam, giống chấm của macOS. |
 | Đọc file của bạn | Không đọc nội dung. Thư mục Tải về: chỉ xem tên file vừa tải xong. Màn hình nền / Tài liệu: chỉ lấy ảnh chụp màn hình vừa chụp để hiện trên notch. |
 
@@ -40,7 +40,8 @@ Tất cả nằm trong máy bạn, không đi đâu khác:
 
 - **Cài đặt** (bật/tắt tính năng, kích cỡ, Pomodoro…): trong `UserDefaults` của app (`local.daochuyendong.app`).
 - **Thứ tự cửa sổ cho ⌥Tab**: chỉ là các con số mã cửa sổ, tự bỏ khi khởi động lại máy. Không lưu tiêu đề hay nội dung.
-- **Kệ file**: đường dẫn các file bạn tự kéo vào kệ, ở `~/Library/Application Support/DaoChuyenDong/shelf.json`. App không chép file.
+- **Kệ file**: đường dẫn các file bạn tự kéo vào kệ, ở `~/Library/Application Support/DaoChuyenDong/shelf.json`
+  (chỉ tài khoản của bạn đọc được). App không chép file.
 - **Log hệ thống** (xem được trong app Console): tên app, tên màn hình, trạng thái tính năng. Không ghi tiêu đề cửa sổ,
   tên bài hát hay tên file.
 
@@ -53,11 +54,15 @@ tính năng đó ngừng chạy, không phải rủi ro về dữ liệu.
 
 **Trợ giúp "Đang phát" chạy trong `/usr/bin/perl`.** Từ macOS 15.4, chỉ chương trình của Apple mới đọc được bài đang
 phát, nên app chạy một thư viện nhỏ của mình bên trong `perl` có sẵn của macOS (cách của dự án mã nguồn mở
-mediaremote-adapter). Thư viện này chỉ đọc tên bài, nghệ sĩ, ảnh bìa và gửi lệnh phát/dừng/chuyển bài. Trước khi chạy,
-app kiểm tra chữ ký của chính nó: có file nào trong app bị sửa thì phần Nhạc không chạy.
+mediaremote-adapter). Thư viện này chỉ đọc tên bài, nghệ sĩ, ảnh bìa, và chỉ nhận đúng 5 lệnh: phát, dừng, phát/dừng,
+bài sau, bài trước. Trước khi chạy, app kiểm tra chữ ký của chính nó (có file nào trong app bị sửa thì phần Nhạc không
+chạy), và chạy `perl` với môi trường sạch để chương trình khác không chen được code vào qua biến môi trường.
 
-**Mở cùng macOS.** Lần đầu chạy từ thư mục Ứng dụng, app tự bật mở cùng macOS (qua cơ chế chính thức của Apple,
-hiện trong **Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập**). Tắt trong Cài đặt của app hoặc ở mục đó.
+**Mở cùng macOS.** App không tự bật. Bạn muốn thì bật trong Cài đặt của app; app dùng cơ chế chính thức của Apple,
+hiện trong **Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập**, tắt ở đó cũng được.
+
+**Đọc cảnh báo từ Spotless Mac.** Nếu máy có Spotless Mac, app đọc file cảnh báo của nó để hiện lên notch. App chỉ
+hiện chữ (tối đa 160 ký tự, bỏ ký tự lạ), đọc tối đa 256 KB mỗi lần, và không làm theo bất cứ thứ gì ghi trong file.
 
 ## Chữ ký và cài đặt
 

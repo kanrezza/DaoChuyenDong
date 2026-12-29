@@ -101,7 +101,7 @@ bash scripts/make-cert.sh   # một lần: chứng chỉ ký cục bộ, để m
 bash scripts/dev.sh run     # build, cài vào /Applications rồi mở
 ```
 
-Lần đầu chạy từ `/Applications`, app tự bật **Mở cùng macOS** (tắt được trong Cài đặt).
+Muốn app tự mở khi bật máy: bật **Mở cùng macOS** trong Cài đặt của app (app không tự bật).
 
 Đóng gói bản dựng sẵn để gửi người khác: `bash scripts/dev.sh release` (ra file `build/DaoChuyenDong-<phiên bản>.zip`).
 

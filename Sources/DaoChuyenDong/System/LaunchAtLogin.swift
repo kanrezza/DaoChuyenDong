@@ -25,15 +25,4 @@ enum LaunchAtLogin {
             NSLog("không đổi được tuỳ chọn mở cùng macOS: %@", error.localizedDescription)
         }
     }
-
-    /// Lần đầu chạy từ /Applications thì bật mở cùng macOS một lần; sau đó theo lựa chọn của bạn
-    /// (chuột phải vào notch → Mở cùng macOS).
-    static func configureOnFirstInstall() {
-        let key = "launchAtLoginConfigured"
-        guard isInstalled, !UserDefaults.standard.bool(forKey: key) else { return }
-        UserDefaults.standard.set(true, forKey: key)
-        if !isEnabled {
-            set(true)
-        }
-    }
 }

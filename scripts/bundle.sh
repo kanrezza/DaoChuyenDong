@@ -32,13 +32,13 @@ if [ -z "$IDENTITY" ]; then
 fi
 if [ -n "$IDENTITY" ]; then
   # Ký thư viện bên trong trước, rồi mới ký cả app.
-  codesign --force --timestamp=none --sign "$IDENTITY" "$OUT/Contents/Frameworks/$MEDIA_LIB"
+  codesign --force --timestamp=none --options runtime --sign "$IDENTITY" "$OUT/Contents/Frameworks/$MEDIA_LIB"
   # --options runtime (hardened runtime): chặn chèn thư viện lạ vào app (DYLD_INSERT_LIBRARIES…) để mượn quyền
   # Trợ năng / Ghi màn hình mà người dùng đã cấp cho Đảo Chuyển Động.
   codesign --force --timestamp=none --options runtime --sign "$IDENTITY" "$OUT"
   echo "Đã ký bằng: $IDENTITY (hardened runtime)"
 else
-  codesign --force --sign - "$OUT/Contents/Frameworks/$MEDIA_LIB"
+  codesign --force --options runtime --sign - "$OUT/Contents/Frameworks/$MEDIA_LIB"
   codesign --force --options runtime --sign - "$OUT"
   echo "Ký ad-hoc. Chạy một lần: bash scripts/make-cert.sh để macOS không bắt cấp lại quyền sau mỗi lần build."
 fi

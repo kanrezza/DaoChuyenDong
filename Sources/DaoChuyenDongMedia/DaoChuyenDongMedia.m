@@ -4,6 +4,7 @@
 
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -184,12 +185,17 @@ static void scheduleFetch(void) {
 static void handleLine(NSString *line) {
     NSArray<NSString *> *parts = [line componentsSeparatedByString:@" "];
     if (parts.count == 2 && [parts[0] isEqualToString:@"cmd"]) {
-        if (mrSendCommand != NULL) {
-            mrSendCommand([parts[1] intValue], NULL);
+        // Chỉ nhận đúng các lệnh Đảo Chuyển Động dùng: phát, dừng, phát/dừng, bài sau, bài trước.
+        int command = [parts[1] intValue];
+        BOOL allowed = command == 0 || command == 1 || command == 2 || command == 4 || command == 5;
+        if (allowed && mrSendCommand != NULL) {
+            mrSendCommand(command, NULL);
         }
     } else if (parts.count == 2 && [parts[0] isEqualToString:@"seek"]) {
-        if (mrSetElapsed != NULL) {
-            mrSetElapsed([parts[1] doubleValue]);
+        double seconds = [parts[1] doubleValue];
+        // Vị trí tua hợp lệ: từ 0 tới 24 giờ.
+        if (mrSetElapsed != NULL && isfinite(seconds) && seconds >= 0 && seconds <= 86400) {
+            mrSetElapsed(seconds);
         }
         scheduleFetch();
     } else if ([line isEqualToString:@"refresh"]) {

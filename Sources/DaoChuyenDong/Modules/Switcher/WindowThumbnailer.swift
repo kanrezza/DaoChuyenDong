@@ -10,6 +10,12 @@ final class WindowThumbnailer {
     private var recent: [CGWindowID] = []
     private let limit = 24
 
+    /// Bỏ hết ảnh đã chụp (gọi khi khoá máy, màn hình ngủ): nội dung cửa sổ không nằm lại trong bộ nhớ.
+    func clear() {
+        cache = [:]
+        recent = []
+    }
+
     func cachedImages(for ids: [CGWindowID]) -> [CGWindowID: CGImage] {
         var result: [CGWindowID: CGImage] = [:]
         for id in ids {

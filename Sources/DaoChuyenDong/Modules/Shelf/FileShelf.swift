@@ -76,7 +76,8 @@ final class FileShelf: ObservableObject {
     private func load() {
         guard let data = try? Data(contentsOf: storeURL),
               let decoded = try? JSONDecoder().decode([Item].self, from: data) else { return }
-        items = decoded
+        // Chỉ nhận đường dẫn tuyệt đối (file bị sửa tay hay hỏng thì bỏ dòng lạ).
+        items = decoded.filter { $0.path.hasPrefix("/") }
     }
 
     private func save() {
@@ -84,6 +85,8 @@ final class FileShelf: ObservableObject {
                                                  withIntermediateDirectories: true)
         if let data = try? JSONEncoder().encode(items) {
             try? data.write(to: storeURL, options: .atomic)
+            // Danh sách đường dẫn file của bạn: chỉ chủ máy đọc được (rw-------).
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: storeURL.path)
         }
     }
 }

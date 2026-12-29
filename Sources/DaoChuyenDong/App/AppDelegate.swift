@@ -20,8 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppSettings.shared.$switcherEnabled.removeDuplicates().sink { [weak self] enabled in
             if enabled { self?.switcher.start() } else { self?.switcher.stop() }
         }.store(in: &subscriptions)
-        // Chạy từ /Applications: lần đầu tự bật mở cùng macOS, để rút ổ BIWIN vẫn dùng bình thường.
-        LaunchAtLogin.configureOnFirstInstall()
+        // Mở cùng macOS không tự bật: người dùng tự chọn trong Cài đặt của app (hoặc chuột phải vào notch).
         if !LaunchAtLogin.isInstalled {
             NSLog("đang chạy từ %@ (không phải /Applications). Dùng scripts/dev.sh run để cài vào ổ trong.",
                   Bundle.main.bundlePath)

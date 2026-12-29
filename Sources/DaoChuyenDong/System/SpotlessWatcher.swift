@@ -81,10 +81,21 @@ final class SpotlessWatcher {
             partial = Data()
             return
         }
+        // Chỉ đọc tối đa 256 KB mới nhất mỗi lần: file bị ghi vào hàng loạt cũng không làm app ngốn bộ nhớ.
+        let maxRead: UInt64 = 256 * 1024
+        if size - offset > maxRead {
+            offset = size - maxRead
+            partial = Data()
+        }
         try? handle.seek(toOffset: offset)
         guard let data = try? handle.readToEnd(), !data.isEmpty else { return }
         offset += UInt64(data.count)
         partial.append(data)
+        // Một "dòng" dài bất thường (không có xuống dòng): bỏ, không giữ mãi trong bộ nhớ.
+        if partial.count > 64 * 1024, partial.firstIndex(of: 0x0A) == nil {
+            partial = Data()
+            return
+        }
 
         var latest: (String, String)?
         while let newline = partial.firstIndex(of: 0x0A) {
@@ -93,12 +104,19 @@ final class SpotlessWatcher {
             guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
                   let kind = object["kind"] as? String,
                   let text = object["text"] as? String else { continue }
-            latest = (kind, text)
+            latest = (String(kind.prefix(32)), Self.displayText(text))
         }
         // Nhiều cảnh báo cùng lúc thì chỉ báo cái mới nhất.
         if let latest {
             onEvent?(latest.0, latest.1)
         }
+    }
+
+    /// Chữ hiện trên notch: bỏ ký tự điều khiển, gộp xuống dòng, tối đa 160 ký tự.
+    static func displayText(_ text: String) -> String {
+        let cleaned = String(text.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) ? " " : Character($0) })
+            .trimmingCharacters(in: .whitespaces)
+        return cleaned.count > 160 ? String(cleaned.prefix(159)) + "…" : cleaned
     }
 
     // MARK: - Thư mục (khi chưa có file)

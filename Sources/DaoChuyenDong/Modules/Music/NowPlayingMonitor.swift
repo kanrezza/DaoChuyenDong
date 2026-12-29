@@ -79,6 +79,8 @@ final class NowPlayingMonitor: ObservableObject {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
         process.arguments = ["-e", Self.perlScript, library.path]
+        // Môi trường sạch: biến như PERL5OPT, PERL5LIB, DYLD_… do chương trình khác đặt không chen được code vào perl.
+        process.environment = ["PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8"]
         let output = Pipe()
         let input = Pipe()
         let errors = Pipe()

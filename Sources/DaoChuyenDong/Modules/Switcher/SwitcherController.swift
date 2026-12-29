@@ -32,6 +32,12 @@ final class SwitcherController: NSObject {
     func start() {
         guard mainKeys.isEmpty else { return }
         WindowRecency.shared.start()
+        // Khoá máy hay màn hình ngủ: bỏ ảnh xem trước các cửa sổ khỏi bộ nhớ.
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(purgeThumbnails),
+                                                          name: NSWorkspace.screensDidSleepNotification, object: nil)
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(purgeThumbnails),
+                                                            name: NSNotification.Name("com.apple.screenIsLocked"),
+                                                            object: nil)
         model.onPick = { [weak self] index in
             self?.commit(index: index)
         }
@@ -60,6 +66,13 @@ final class SwitcherController: NSObject {
         }
         mainKeys = []
         WindowRecency.shared.stop()
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        DistributedNotificationCenter.default().removeObserver(self)
+        thumbnailer.clear()
+    }
+
+    @objc private func purgeThumbnails() {
+        thumbnailer.clear()
     }
 
     // MARK: - Mở / chuyển / đóng

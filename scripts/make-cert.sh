@@ -4,6 +4,8 @@
 # Ký ad-hoc thì mỗi lần build là một chữ ký mới, phải cấp quyền lại; ký bằng chứng chỉ này thì quyền được giữ.
 # Không cần Xcode, không cần tài khoản Apple Developer.
 set -euo pipefail
+# Khoá riêng tạm thời chỉ chủ máy đọc được, và bị xoá ngay sau khi nhập vào keychain.
+umask 077
 
 NAME="DaoChuyenDong Dev"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
