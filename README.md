@@ -105,6 +105,8 @@ Muốn app tự mở khi bật máy: bật **Mở cùng macOS** trong Cài đặ
 
 Đóng gói bản dựng sẵn để gửi người khác: `bash scripts/dev.sh release` (ra file `build/DaoChuyenDong-<phiên bản>.zip`).
 
+Kiểm tra toàn diện trước khi gửi: `bash scripts/check.sh`, rồi thử tay theo [TESTING.md](TESTING.md).
+
 Nếu đang dùng AltTab, Amphetamine, BetterDisplay hay MonitorControl, nên tắt các app này: chúng cũng giành ⌥Tab và phím độ sáng.
 
 ## Sử dụng

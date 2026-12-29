@@ -5,6 +5,7 @@
 #                                         nên rút ổ BIWIN ra app vẫn chạy (install là tên khác của run)
 #   bash scripts/dev.sh try               build rồi mở thẳng build/DaoChuyenDong.app trên BIWIN, không cài
 #   bash scripts/dev.sh release           đóng gói build/DaoChuyenDong-<phiên bản>.zip để gửi người khác
+#   bash scripts/dev.sh check             kiểm tra toàn diện (biên dịch, chữ ký, mạng, tự kiểm tra…), xem TESTING.md
 #                                         (AirDrop, Zalo) hoặc đưa lên GitHub Releases
 #   bash scripts/dev.sh stop              tắt app
 #   bash scripts/dev.sh clean             xoá thư mục build trong dự án (.build, build)
@@ -71,6 +72,9 @@ case "${1:-run}" in
     echo "Xong: $ZIP ($(du -h "$ZIP" | cut -f1)). Người nhận làm theo README → Cài bản dựng sẵn."
     echo "SHA-256: $(cut -d' ' -f1 "$ZIP.sha256")"
     ;;
+  check)
+    exec bash scripts/check.sh
+    ;;
   stop)
     pkill -x "$APP" || true
     ;;
@@ -107,7 +111,7 @@ case "${1:-run}" in
     bash scripts/no-ai.sh audit
     ;;
   *)
-    echo "Dùng: bash scripts/dev.sh [build|run|stop|install|clean|commit \"nội dung\"|hooks|audit]"
+    echo "Dùng: bash scripts/dev.sh [build|run|try|release|check|stop|clean|commit \"nội dung\"|hooks|audit]"
     exit 1
     ;;
 esac
