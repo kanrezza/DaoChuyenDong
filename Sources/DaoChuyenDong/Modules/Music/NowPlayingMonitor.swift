@@ -1,4 +1,5 @@
 import AppKit
+import Security
 import SwiftUI
 
 /// Bài đang phát, theo MediaRemote (Spotify, Apple Music, YouTube trong Brave/Chrome, NCT trên web…).
@@ -64,6 +65,11 @@ final class NowPlayingMonitor: ObservableObject {
         guard let library = Bundle.main.privateFrameworksURL?.appendingPathComponent("libDaoChuyenDongMedia.dylib"),
               FileManager.default.fileExists(atPath: library.path) else {
             NSLog("không thấy libDaoChuyenDongMedia.dylib trong app, tắt phần Nhạc (chạy bằng scripts/dev.sh run)")
+            return
+        }
+        // Thư viện này được nạp vào /usr/bin/perl, nên phải chắc nó đúng là bản đã ký cùng app.
+        guard Self.appSignatureIsIntact() else {
+            NSLog("chữ ký của app không còn nguyên (có file trong app bị sửa), không chạy trợ giúp nhạc")
             return
         }
         stopped = false
@@ -332,6 +338,16 @@ final class NowPlayingMonitor: ObservableObject {
     }
 
     /// perl nạp thư viện trợ giúp rồi gọi daochuyendong_media_run (không bao giờ trả về).
+    /// Chữ ký của cả app (gồm thư viện trợ giúp trong Contents/Frameworks) còn hợp lệ không.
+    /// Ai thay hay sửa file trong app thì dấu niêm phong của chữ ký hỏng: không nạp thư viện lạ vào perl.
+    private static func appSignatureIsIntact() -> Bool {
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(Bundle.main.bundleURL as CFURL, [], &code) == errSecSuccess,
+              let code else { return false }
+        let flags = SecCSFlags(rawValue: UInt32(kSecCSCheckNestedCode))
+        return SecStaticCodeCheckValidity(code, flags, nil) == errSecSuccess
+    }
+
     private static let perlScript = """
     use strict;
     use warnings;

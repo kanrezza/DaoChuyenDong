@@ -66,7 +66,10 @@ case "${1:-run}" in
     ZIP="build/$APP-$VERSION.zip"
     rm -f "$ZIP"
     ditto -c -k --keepParent "$BUNDLE" "$ZIP"
+    # Mã SHA-256 để người nhận so, chắc file không bị đổi trên đường gửi (xem SECURITY.md).
+    (cd build && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256")
     echo "Xong: $ZIP ($(du -h "$ZIP" | cut -f1)). Người nhận làm theo README → Cài bản dựng sẵn."
+    echo "SHA-256: $(cut -d' ' -f1 "$ZIP.sha256")"
     ;;
   stop)
     pkill -x "$APP" || true

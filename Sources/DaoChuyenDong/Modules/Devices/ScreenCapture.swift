@@ -171,7 +171,9 @@ final class ScreenRecordingWatcher: ObservableObject {
             if arguments.dropFirst().contains(where: { $0.hasPrefix("-") && !$0.hasPrefix("--") && $0.lowercased().contains("v") }) {
                 recording = true
             }
-            summary.append("screencapture \(arguments.dropFirst().joined(separator: " "))")
+            // Chỉ ghi các cờ (-v, -i…), không ghi đường dẫn file hay tên người dùng vào log hệ thống.
+            let flags = arguments.dropFirst().filter { $0.hasPrefix("-") }
+            summary.append("screencapture \(flags.joined(separator: " "))")
         } else {
             cliArguments = nil
         }
