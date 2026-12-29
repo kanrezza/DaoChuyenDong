@@ -549,7 +549,8 @@ enum WindowCatalog {
     /// Bấm nút đóng (đỏ) của cửa sổ, như người dùng tự bấm: app vẫn hỏi lưu nếu cần.
     static func close(_ item: WindowItem) {
         guard !item.viaDock, let element = item.element,
-              let button = copyAttribute(element, kAXCloseButtonAttribute) else { return }
+              let button = copyAttribute(element, kAXCloseButtonAttribute),
+              CFGetTypeID(button) == AXUIElementGetTypeID() else { return }
         AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString)
     }
 
