@@ -337,6 +337,7 @@ enum WindowCatalog {
         focusGeneration += 1
         let generation = focusGeneration
         let started = DispatchTime.now().uptimeNanoseconds
+        let origin = currentFocus()
         WindowRecency.shared.beginSwitch(to: item.id, pid: item.pid)
         if item.viaDock, let element = item.element {
             // Giống người dùng bấm vào ô cửa sổ trong Dock: macOS tự mở lại và chuyển sang app.
@@ -354,11 +355,11 @@ enum WindowCatalog {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 guard generation == focusGeneration else { return }
-                bringForward(item, attempt: 1, generation: generation, started: started)
+                bringForward(item, attempt: 1, generation: generation, started: started, origin: origin)
             }
             return
         }
-        bringForward(item, attempt: 1, generation: generation, started: started)
+        bringForward(item, attempt: 1, generation: generation, started: started, origin: origin)
     }
 
     /// Cửa sổ ở Space khác đã thử 3 lần không tới được (thường là cửa sổ app giấu đi chứ không đóng, như Zalo khi
@@ -371,7 +372,8 @@ enum WindowCatalog {
     ///
     /// Sau đó kiểm tra lại, chưa tới thì thử lại, tối đa 3 lần. Trượt sang Space khác mất gần 1 giây, nên chỉ kiểm
     /// tra khi đã trượt xong: kiểm tra sớm thì ra lệnh chuyển lần nữa giữa lúc đang trượt, màn hình bị giật.
-    private static func bringForward(_ item: WindowItem, attempt: Int, generation: Int, started: UInt64) {
+    private static func bringForward(_ item: WindowItem, attempt: Int, generation: Int, started: UInt64,
+                                     origin: FocusPoint?) {
         Task { @MainActor in
             if item.onOtherSpace, NSWorkspace.shared.frontmostApplication?.processIdentifier == item.pid {
                 // App của cửa sổ đang ở trước mặt (cửa sổ Zalo này → cửa sổ Zalo kia ở Space khác): kích hoạt lại
@@ -399,9 +401,10 @@ enum WindowCatalog {
                     element = findElement(of: item)
                 }
             }
-            // Lệnh đưa lên và lệnh raise đi liền nhau, như AltTab. Cú bấm giả (makeKey) chỉ dùng từ lần thử thứ hai:
-            // trên macOS 26 nó có thể làm cửa sổ đang lấp đầy màn hình tự thu nhỏ lại.
-            let viaSkyLight = SpaceSupport.focus(windowID: item.id, pid: item.pid, makeKey: attempt > 1)
+            // Lệnh đưa lên (kèm hai bản ghi làm cửa sổ chính) và lệnh raise đi liền nhau, như AltTab. Thiếu hai bản
+            // ghi đó thì từ app toàn màn hình (Brave, YouTube…) macOS kích hoạt app đích mà không chuyển Space.
+            // (Cửa sổ lấp đầy màn hình tự co lại là lỗi của macOS 26: bấm từ Dock cũng bị.)
+            let viaSkyLight = SpaceSupport.focus(windowID: item.id, pid: item.pid, makeKey: true)
             if let element {
                 raise(element)
             } else if item.onOtherSpace {
@@ -424,14 +427,21 @@ enum WindowCatalog {
             guard attempt < 3 else {
                 NSLog("⌥Tab: không chuyển được tới %@ (cửa sổ %u, Space khác: %@), đang ở %@",
                       item.appName, item.id, item.onOtherSpace ? "có" : "không", front)
-                if item.onOtherSpace {
+                // Chỉ giấu cửa sổ không tìm thấy qua Accessibility (cửa sổ app giấu đi, như Zalo khi bấm nút đóng).
+                // Cửa sổ thật mà lần này macOS không chịu chuyển Space thì vẫn để trong bảng.
+                if item.onOtherSpace, element == nil {
                     unreachable.insert(item.id)
+                }
+                // Màn hình vẫn đứng ở chỗ cũ mà bàn phím có thể đang ở app đích (gõ chữ, Esc đi vào một app không
+                // nhìn thấy): trả focus về cửa sổ người dùng đang thấy.
+                if !isOnScreen(item.id), let origin {
+                    restoreFocus(origin)
                 }
                 WindowRecency.shared.endSwitch(reached: false)
                 return
             }
             NSLog("⌥Tab: chưa tới %@ (đang ở %@), thử lại lần %ld", item.appName, front, attempt + 1)
-            bringForward(item, attempt: attempt + 1, generation: generation, started: started)
+            bringForward(item, attempt: attempt + 1, generation: generation, started: started, origin: origin)
         }
     }
 
@@ -478,10 +488,49 @@ enum WindowCatalog {
 
     /// Phần tử Accessibility của cửa sổ (chỉ thấy được khi cửa sổ ở Space hiện tại, ví dụ sau khi đã chuyển Space).
     private static func findElement(of item: WindowItem) -> AXUIElement? {
-        let app = AXUIElementCreateApplication(item.pid)
+        findElement(pid: item.pid, windowID: item.id)
+    }
+
+    private static func findElement(pid: pid_t, windowID: CGWindowID) -> AXUIElement? {
+        let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.25)
         guard let windows = copyAttribute(app, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
-        return windows.first { axWindowID($0) == item.id }
+        return windows.first { axWindowID($0) == windowID }
+    }
+
+    /// Chỗ người dùng đang đứng: app ở trước mặt và cửa sổ đang focus của nó (nếu có).
+    struct FocusPoint {
+        let pid: pid_t
+        let window: CGWindowID?
+    }
+
+    private static func currentFocus() -> FocusPoint? {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
+        let pid = app.processIdentifier
+        let axApp = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(axApp, 0.2)
+        var window: CGWindowID?
+        if let focused = copyAttribute(axApp, kAXFocusedWindowAttribute),
+           CFGetTypeID(focused) == AXUIElementGetTypeID() {
+            window = axWindowID(focused as! AXUIElement)
+        }
+        return FocusPoint(pid: pid, window: window)
+    }
+
+    /// Trả focus về cửa sổ trước khi chuyển (đang hiện trên màn hình), để bàn phím khớp với thứ người dùng thấy.
+    private static func restoreFocus(_ origin: FocusPoint) {
+        guard let window = origin.window, isOnScreen(window) else {
+            makeFrontmost(origin.pid)
+            return
+        }
+        if !SpaceSupport.focus(windowID: window, pid: origin.pid, makeKey: true) {
+            makeFrontmost(origin.pid)
+        }
+        if let element = findElement(pid: origin.pid, windowID: window) {
+            raise(element)
+        }
+        NSLog("⌥Tab: trả focus về cửa sổ %u đang hiện trên màn hình", window)
     }
 
     private static func raise(_ element: AXUIElement) {
