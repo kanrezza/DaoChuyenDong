@@ -144,6 +144,7 @@ App chỉ xin quyền khi bạn dùng tới tính năng cần quyền đó.
 - Không kết nối mạng, không thu thập hay gửi bất kỳ dữ liệu nào ra ngoài.
 - Thư mục Tải về: chỉ đọc tên file, không đọc nội dung. Ảnh chụp màn hình: chỉ đọc ảnh vừa chụp.
 - Cài đặt lưu trong `UserDefaults`, kệ file lưu đường dẫn trong `~/Library/Application Support/DaoChuyenDong`.
+- Chi tiết từng quyền, dữ liệu lưu ở đâu, cách tự kiểm tra và gỡ sạch: xem [SECURITY.md](SECURITY.md).
 
 ## Dùng cùng Spotless Mac
 
