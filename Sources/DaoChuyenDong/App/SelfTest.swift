@@ -151,13 +151,20 @@ enum SelfTest {
         let externals = DisplayList.active().filter { CGDisplayIsBuiltin($0) == 0 }
         guard !externals.isEmpty else { return }
         let started = Date()
+        let ports = DDC.externalPorts()
+        let responding = ports.filter { DDC.read($0.service, vcp: DDC.brightness).map { $0.max > 0 } ?? false }
+        lines.append("   Cổng màn ngoài: \(ports.count) (cách cũ thấy \(DDC.externalServices().count)), "
+                     + "\(responding.count) cổng trả lời DDC")
         let found = DDCMatch.match(externals.map { DDCMatch.Display(id: $0) })
         for id in externals {
             let name = DisplayList.name(for: id)
             if found[id] != nil {
                 report(.pass, "\(name): chỉnh được đèn nền thật qua DDC")
+            } else if ports.isEmpty {
+                report(.fail, "\(name): không tìm thấy cổng màn ngoài nào trong hệ thống (lỗi của app)")
             } else {
-                report(.warn, "\(name): không trả lời DDC, độ sáng sẽ làm tối bằng phần mềm")
+                report(.warn, "\(name): màn không trả lời DDC (bật DDC/CI trong menu của màn, hoặc cáp/hub "
+                       + "không truyền DDC). Độ sáng sẽ làm tối bằng phần mềm")
             }
         }
         lines.append("   Thử DDC mất \(Int(Date().timeIntervalSince(started) * 1000)) ms")

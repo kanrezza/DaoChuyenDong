@@ -66,7 +66,7 @@ if echo "$INFO" | grep -q "flags=.*runtime"; then
 else
   fail "Chưa bật hardened runtime"
 fi
-AUTHORITY=$(echo "$INFO" | awk -F= '/^Authority/{print $2; exit}')
+AUTHORITY=$(codesign -dvv "$INSTALLED" 2>&1 | awk -F= '/^Authority/{print $2; exit}')
 if [ -n "$AUTHORITY" ]; then
   ok "Ký bằng chứng chỉ: $AUTHORITY"
 else

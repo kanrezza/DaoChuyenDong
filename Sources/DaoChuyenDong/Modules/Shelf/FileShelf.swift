@@ -78,6 +78,8 @@ final class FileShelf: ObservableObject {
               let decoded = try? JSONDecoder().decode([Item].self, from: data) else { return }
         // Chỉ nhận đường dẫn tuyệt đối (file bị sửa tay hay hỏng thì bỏ dòng lạ).
         items = decoded.filter { $0.path.hasPrefix("/") }
+        // File tạo từ bản cũ có thể để người khác trên máy đọc được: siết lại ngay (rw-------).
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: storeURL.path)
     }
 
     private func save() {
