@@ -86,6 +86,15 @@ enum SpaceSupport {
         _ = setFrontProcess(&psn, 0, 0x400)
     }
 
+    /// Cho chế độ tự kiểm tra: từng hàm SkyLight ⌥Tab cần có trên bản macOS này không.
+    static var symbolStatus: [(name: String, available: Bool)] {
+        [("SLSMainConnectionID", mainConnection != nil),
+         ("SLSCopySpacesForWindows", copySpaces != nil),
+         ("_SLPSSetFrontProcessWithOptions", setFrontProcess != nil),
+         ("SLPSPostEventRecordTo", postEventRecord != nil),
+         ("GetProcessForPID", processForPID != nil)]
+    }
+
     /// Ghi ra log một lần, để biết máy này dùng được cách nào.
     static let logStatusOnce: Void = {
         NSLog("⌥Tab cửa sổ ở Space khác: liệt kê %@, chuyển tới %@",

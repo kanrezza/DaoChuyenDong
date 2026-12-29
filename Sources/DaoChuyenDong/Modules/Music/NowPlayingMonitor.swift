@@ -340,9 +340,64 @@ final class NowPlayingMonitor: ObservableObject {
     }
 
     /// perl nạp thư viện trợ giúp rồi gọi daochuyendong_media_run (không bao giờ trả về).
+    /// Chế độ tự kiểm tra: chạy trợ giúp một lần, đợi dòng trả lời đầu tiên rồi tắt.
+    /// Không ghi tên bài hát vào báo cáo, chỉ ghi có đang phát hay không.
+    static func selfTestHelper(timeout: TimeInterval) -> (ok: Bool, detail: String) {
+        guard let library = Bundle.main.privateFrameworksURL?.appendingPathComponent("libDaoChuyenDongMedia.dylib"),
+              FileManager.default.fileExists(atPath: library.path) else {
+            return (false, "không thấy libDaoChuyenDongMedia.dylib trong app")
+        }
+        guard appSignatureIsIntact() else {
+            return (false, "chữ ký app không còn nguyên nên không chạy trợ giúp")
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        process.arguments = ["-e", perlScript, library.path]
+        process.environment = ["PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8"]
+        let output = Pipe()
+        let errors = Pipe()
+        process.standardOutput = output
+        process.standardError = errors
+        process.standardInput = Pipe()
+        do {
+            try process.run()
+        } catch {
+            return (false, "không chạy được /usr/bin/perl: \(error.localizedDescription)")
+        }
+        final class Box: @unchecked Sendable {
+            var text = ""
+        }
+        let box = Box()
+        let done = DispatchSemaphore(value: 0)
+        let reader = output.fileHandleForReading
+        DispatchQueue.global(qos: .userInitiated).async {
+            var data = Data()
+            while true {
+                let chunk = reader.availableData
+                if chunk.isEmpty { break }
+                data.append(chunk)
+                if data.contains(0x0A) { break }
+            }
+            box.text = String(decoding: data, as: UTF8.self)
+            done.signal()
+        }
+        let answered = done.wait(timeout: .now() + timeout) == .success
+        process.terminate()
+        process.waitUntilExit()
+        if answered, box.text.contains("\"none\"") {
+            return (true, "trợ giúp nhạc trả lời, hiện không có gì đang phát")
+        }
+        if answered, box.text.contains("\"title\"") {
+            return (true, "trợ giúp nhạc trả lời, đang có nhạc phát")
+        }
+        let message = String(decoding: errors.fileHandleForReading.availableData, as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (false, message.isEmpty ? "trợ giúp nhạc không trả lời sau \(Int(timeout)) giây" : message)
+    }
+
     /// Chữ ký của cả app (gồm thư viện trợ giúp trong Contents/Frameworks) còn hợp lệ không.
     /// Ai thay hay sửa file trong app thì dấu niêm phong của chữ ký hỏng: không nạp thư viện lạ vào perl.
-    private static func appSignatureIsIntact() -> Bool {
+    static func appSignatureIsIntact() -> Bool {
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(Bundle.main.bundleURL as CFURL, [], &code) == errSecSuccess,
               let code else { return false }

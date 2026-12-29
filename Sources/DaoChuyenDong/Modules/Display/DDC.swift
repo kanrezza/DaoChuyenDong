@@ -259,7 +259,7 @@ enum DDCMatch {
     }
 
     /// Mã hãng 3 chữ cái trong EDID (DEL, SAM…) đổi ra số như CGDisplayVendorNumber trả về.
-    private static func eisa(_ code: String) -> UInt32? {
+    static func eisa(_ code: String) -> UInt32? {
         let letters = Array(code.uppercased().utf8)
         guard letters.count == 3, letters.allSatisfy({ $0 >= 65 && $0 <= 90 }) else { return nil }
         return letters.reduce(UInt32(0)) { ($0 << 5) | UInt32($1 - 64) }

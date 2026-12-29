@@ -5,6 +5,11 @@ import AppKit
 enum DaoChuyenDongMain {
     @MainActor
     static func main() {
+        // Tự kiểm tra (scripts/check.sh): đo rồi thoát, không mở giao diện.
+        if SelfTest.isRequested {
+            _ = NSApplication.shared
+            exit(SelfTest.run())
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
