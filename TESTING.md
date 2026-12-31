@@ -62,6 +62,10 @@ toàn màn hình (Brave xem YouTube toàn màn hình), và một app đang thu n
 - [ ] Chụp màn hình: hiện ảnh vừa chụp, kéo được ảnh sang app khác.
 - [ ] Quay màn hình (⌘⇧5): đảo báo đang quay, có nút Dừng.
 - [ ] Mở FaceTime hay Zoom: chấm xanh (camera) / cam (micro) hiện ở đảo.
+- [ ] Cắm ổ BIWIN: đảo báo "Đã nhận BIWIN", chuẩn kết nối và dung lượng trống. So chuẩn kết nối với
+      **Thông tin hệ thống → USB** (hoặc Thunderbolt/USB4): phải khớp tốc độ ở đó. Bấm vào thông báo: Finder mở ổ.
+- [ ] Cắm SSD qua cáp USB 2.0 (hay hub cũ): đảo báo màu cam "đang chạy chậm".
+- [ ] Tháo ổ (Eject): đảo báo "Đã tháo". Mở file .dmg: không có thông báo ổ cắm ngoài.
 
 ## Tiện ích khác
 

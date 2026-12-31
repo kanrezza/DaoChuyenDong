@@ -55,6 +55,8 @@ tải xong file… Một app khoảng 2,6 MB thay cho nhiều tiện ích riêng
 - **Tải xong file** trong thư mục Tải về, và **ảnh vừa chụp màn hình**: kéo ra app khác được, có nút Chép.
 - **Đang quay màn hình:** chấm đỏ, thời gian quay và nút Dừng.
 - **Camera / micro đang bật:** chấm báo kèm tên app đang dùng.
+- **Cắm ổ ngoài** (SSD, USB, thẻ nhớ): tên ổ, chuẩn kết nối thật (USB 10 Gb/s, Thunderbolt…) và dung lượng trống.
+  SSD mà chỉ chạy USB 2.0 thì nhắc đổi cáp hoặc cổng.
 - **Cảnh báo từ [Spotless Mac](https://github.com/kanrezza/Spotless_mac)** (tuỳ chọn): tiến trình bị kẹt, máy nóng,
   thiếu RAM, ổ sắp đầy… hiện ngay trên notch.
 

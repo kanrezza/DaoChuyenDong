@@ -19,7 +19,7 @@ kiểm chứng được trong mã nguồn ở repo này, và phần lớn bạn 
 | Ghi lại phím gõ | App có hai chỗ nghe bàn phím, đều không ghi lại gì: (1) chỉ các phím âm lượng và độ sáng, để hiện HUD; (2) chỉ trong lúc bảng ⌥Tab đang mở (vài giây), để các phím không lọt xuống app bên dưới, đóng bảng là tắt ngay. Phím chữ bạn gõ hằng ngày không đi qua app. |
 | Chụp hay quay màn hình | Ảnh xem trước trong ⌥Tab chỉ chụp lúc bảng đang mở. App giữ vài ảnh gần nhất trong bộ nhớ cho lần mở sau nhanh hơn, và xoá hết khi bạn khoá máy hay màn hình ngủ; không bao giờ ghi ra ổ đĩa. |
 | Bật camera, micro | Không. App chỉ hỏi macOS "camera/micro có đang được app nào dùng không" để hiện chấm xanh/cam, giống chấm của macOS. |
-| Đọc file của bạn | Không đọc nội dung. Thư mục Tải về: chỉ xem tên file vừa tải xong. Màn hình nền / Tài liệu: chỉ lấy ảnh chụp màn hình vừa chụp để hiện trên notch. |
+| Đọc file của bạn | Không đọc nội dung. Thư mục Tải về: chỉ xem tên file vừa tải xong. Màn hình nền / Tài liệu: chỉ lấy ảnh chụp màn hình vừa chụp để hiện trên notch. Ổ cắm ngoài: chỉ đọc tên ổ, dung lượng (như lệnh `df`) và chuẩn kết nối, không mở file nào trên ổ. |
 
 ## Quyền app xin
 

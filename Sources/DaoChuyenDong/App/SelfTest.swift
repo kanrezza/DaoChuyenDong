@@ -39,6 +39,7 @@ enum SelfTest {
         checkPrivateAPIs()
         checkScreens()
         checkWindows()
+        checkDrives()
         checkMusic()
         checkConflicts()
         checkData()
@@ -193,6 +194,26 @@ enum SelfTest {
         }
     }
 
+    private static func checkDrives() {
+        section("Ổ cắm ngoài")
+        let volumes = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil,
+                                                            options: [.skipHiddenVolumes]) ?? []
+        let watcher = DriveWatcher()
+        let drives = volumes.compactMap { watcher.inspect($0) }
+        if drives.isEmpty {
+            lines.append("   Không có ổ ngoài nào đang gắn (cắm ổ rồi chạy lại để xem tốc độ)")
+        }
+        for drive in drives {
+            let speed = drive.connection.label ?? "không rõ chuẩn kết nối"
+            let kind = drive.isSolidState ? "SSD" : "ổ"
+            if drive.isSlowerThanItCouldBe {
+                report(.warn, "\(drive.name) (\(kind)): \(speed), chậm hơn mức ổ chạy được: thử cáp hoặc cổng khác")
+            } else {
+                report(.pass, "\(drive.name) (\(kind)): \(speed)")
+            }
+        }
+    }
+
     private static func checkMusic() {
         section("Nhạc")
         let result = NowPlayingMonitor.selfTestHelper(timeout: 6)
@@ -251,6 +272,7 @@ enum SelfTest {
                                        ("Pin & tai nghe", settings.deviceAlertsEnabled),
                                        ("Tải xong file", settings.downloadsEnabled),
                                        ("Camera & micro", settings.privacyEnabled), ("Chụp & quay", settings.captureEnabled),
+                                       ("Ổ cắm ngoài", settings.drivesEnabled),
                                        ("HUD theo màn", settings.hudFollowsMouse), ("Đảo theo màn", settings.islandFollowsMouse),
                                        ("Độ sáng từng màn", settings.brightnessPerScreen),
                                        ("Mọi màn ngoài", settings.allExternalDisplays),

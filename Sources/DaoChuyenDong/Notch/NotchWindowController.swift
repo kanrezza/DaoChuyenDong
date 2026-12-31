@@ -16,6 +16,7 @@ final class NotchWindowController: NSObject {
     private let power = PowerWatcher()
     private let bluetooth = BluetoothWatcher()
     private let downloads = NewFileWatcher.downloads()
+    private let drives = DriveWatcher()
     private let screenshots = NewFileWatcher.screenshots()
     private var monitors: [Any] = []
     private var mouseInside = false
@@ -139,6 +140,17 @@ final class NotchWindowController: NSObject {
         }
         settings.$downloadsEnabled.removeDuplicates().sink { [weak self] enabled in
             if enabled { self?.downloads.start() } else { self?.downloads.stop() }
+        }.store(in: &subscriptions)
+
+        // Cắm / tháo ổ ngoài: chỉ thức dậy khi macOS báo có ổ được gắn hay tháo.
+        drives.onMount = { [weak self] drive in
+            self?.model.showDriveMounted(drive)
+        }
+        drives.onUnmount = { [weak self] name in
+            self?.model.showDriveUnmounted(name)
+        }
+        settings.$drivesEnabled.removeDuplicates().sink { [weak self] enabled in
+            if enabled { self?.drives.start() } else { self?.drives.stop() }
         }.store(in: &subscriptions)
 
         // Đèn camera / micro: chỉ thức dậy khi thiết bị bắt đầu hay dừng chạy.

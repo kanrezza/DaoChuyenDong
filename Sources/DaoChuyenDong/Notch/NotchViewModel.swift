@@ -41,6 +41,8 @@ enum BannerAction: Equatable {
     case openSpotless
     /// File vừa tải xong: bấm vào thông báo thì hiện file trong Finder.
     case revealFile(URL)
+    /// Ổ vừa cắm: bấm vào thông báo thì mở ổ trong Finder.
+    case openVolume(URL)
 }
 
 /// Thông báo ngắn hiện trên notch vài giây (hết giờ Pomodoro, pin yếu, cảnh báo từ Spotless).
@@ -428,7 +430,43 @@ final class NotchViewModel: ObservableObject {
             }
         case let .revealFile(url):
             NSWorkspace.shared.activateFileViewerSelecting([url])
+        case let .openVolume(url):
+            NSWorkspace.shared.open(url)
         }
+    }
+
+    // MARK: - Ổ cắm ngoài
+
+    /// Cắm ổ: tên, chuẩn kết nối thật, dung lượng trống. SSD mà chỉ chạy USB 2.0 thì nhắc đổi cáp hay cổng.
+    func showDriveMounted(_ drive: DriveWatcher.Drive) {
+        var parts: [String] = []
+        if let label = drive.connection.label {
+            parts.append(label)
+        }
+        if let free = drive.freeBytes, let total = drive.totalBytes, total > 0 {
+            let format = ByteCountFormatter()
+            format.countStyle = .file
+            parts.append("trống \(format.string(fromByteCount: free)) / \(format.string(fromByteCount: total))")
+        }
+        if drive.isSlowerThanItCouldBe {
+            showBanner(NotchBanner(icon: "externaldrive.badge.exclamationmark", tint: .orange,
+                                   title: "\(drive.name) đang chạy chậm",
+                                   subtitle: (drive.connection.label ?? "USB 2.0") + ": thử cáp hoặc cổng USB-C khác",
+                                   action: .openVolume(drive.url)),
+                       duration: 7)
+            return
+        }
+        showBanner(NotchBanner(icon: "externaldrive.fill.badge.checkmark", tint: .green,
+                               title: "Đã nhận \(drive.name)",
+                               subtitle: parts.isEmpty ? "Đã gắn ổ" : parts.joined(separator: " · "),
+                               action: .openVolume(drive.url)),
+                   duration: 5)
+    }
+
+    func showDriveUnmounted(_ name: String) {
+        showBanner(NotchBanner(icon: "eject.fill", tint: Color(white: 0.75),
+                               title: "Đã tháo \(name)", subtitle: "Ổ không còn gắn vào máy"),
+                   duration: 3)
     }
 
     // MARK: - Tải xong file, pin yếu

@@ -91,6 +91,9 @@ struct SettingsView: View {
                 SettingToggleRow(icon: "camera.viewfinder", tint: .red,
                                  title: "Chụp & quay", isOn: $settings.captureEnabled)
                     .help("Ảnh vừa chụp màn hình, đang quay màn hình")
+                SettingToggleRow(icon: "externaldrive.fill", tint: Color(red: 0.45, green: 0.5, blue: 0.58),
+                                 title: "Ổ cắm ngoài", isOn: $settings.drivesEnabled)
+                    .help("Cắm ổ SSD, USB, thẻ nhớ: báo tốc độ kết nối và dung lượng trống")
             }
         }
     }
