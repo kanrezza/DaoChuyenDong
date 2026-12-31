@@ -70,6 +70,8 @@ final class NotchViewModel: ObservableObject {
     @Published private(set) var state: NotchState = .closed
     @Published var geometry: NotchGeometry
     @Published private(set) var banner: NotchBanner?
+    /// Ổ ngoài đang gắn (ô Máy hiện tốc độ của ổ cắm sau cùng).
+    @Published private(set) var drives: [DriveWatcher.Drive] = []
     @Published private(set) var tab: OpenTab = .main
     /// Đang có file được kéo ngang qua notch.
     @Published private(set) var dropTargeted = false
@@ -461,6 +463,10 @@ final class NotchViewModel: ObservableObject {
                                subtitle: parts.isEmpty ? "Đã gắn ổ" : parts.joined(separator: " · "),
                                action: .openVolume(drive.url)),
                    duration: 5)
+    }
+
+    func updateDrives(_ list: [DriveWatcher.Drive]) {
+        drives = list
     }
 
     func showDriveUnmounted(_ name: String) {

@@ -375,7 +375,7 @@ struct OpenView: View {
                             .transition(.opacity)
                     }
                     HStack(spacing: 10) {
-                        MachineTile(health: model.health)
+                        MachineTile(health: model.health, drives: model.drives)
                             .frame(width: 190)
                         PomodoroTile(pomodoro: model.pomodoro)
                         BatteryTile(health: model.health)

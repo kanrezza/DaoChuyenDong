@@ -142,6 +142,8 @@ struct StatPill: View {
 /// Bấm vào để mở Spotless xem chi tiết.
 struct MachineTile: View {
     @ObservedObject var health: MacHealthMonitor
+    /// Ổ ngoài đang gắn: hiện một dòng tốc độ dưới SSD (ổ cắm sau cùng).
+    var drives: [DriveWatcher.Drive] = []
 
     var body: some View {
         let s = health.snapshot
@@ -159,6 +161,9 @@ struct MachineTile: View {
                     LegendLine(name: "CPU", value: HealthFormat.cpu(s), color: .blue)
                     LegendLine(name: "RAM", value: HealthFormat.ram(s), color: HealthFormat.ramTint(s))
                     LegendLine(name: "SSD", value: HealthFormat.diskFree(s), color: .orange)
+                    if let drive = drives.last {
+                        DriveLine(drive: drive, others: drives.count - 1)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -169,6 +174,29 @@ struct MachineTile: View {
         }
         .buttonStyle(TilePressStyle())
         .help("Mở Spotless để xem chi tiết")
+    }
+}
+
+/// Một dòng gọn cho ổ cắm ngoài: biểu tượng ổ và tốc độ; cam nếu SSD đang chạy chậm vì cáp/cổng.
+struct DriveLine: View {
+    let drive: DriveWatcher.Drive
+    let others: Int
+
+    var body: some View {
+        let slow = drive.isSlowerThanItCouldBe
+        HStack(spacing: sc(5)) {
+            Image(systemName: "externaldrive.fill")
+                .font(.system(size: sc(10), weight: .semibold))
+                .foregroundStyle(slow ? Color.orange : Color(white: 0.62))
+                .frame(width: sc(28), alignment: .leading)
+            Text(drive.connection.shortLabel + (others > 0 ? " +\(others)" : ""))
+                .foregroundStyle(slow ? Color.orange : Color.white)
+                .monospacedDigit()
+        }
+        .font(.system(size: sc(11.5), weight: .semibold))
+        .lineLimit(1)
+        .help("\(drive.name): \(drive.connection.label ?? "không rõ chuẩn kết nối")"
+              + (slow ? " (chậm hơn mức ổ chạy được: thử cáp hoặc cổng khác)" : ""))
     }
 }
 

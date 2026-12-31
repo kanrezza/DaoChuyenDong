@@ -149,6 +149,9 @@ final class NotchWindowController: NSObject {
         drives.onUnmount = { [weak self] name in
             self?.model.showDriveUnmounted(name)
         }
+        drives.onChange = { [weak self] list in
+            self?.model.updateDrives(list)
+        }
         settings.$drivesEnabled.removeDuplicates().sink { [weak self] enabled in
             if enabled { self?.drives.start() } else { self?.drives.stop() }
         }.store(in: &subscriptions)
